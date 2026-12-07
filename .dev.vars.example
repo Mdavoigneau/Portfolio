@@ -8,5 +8,6 @@ ENVIRONMENT=development
 OPENAI_API_KEY=
 
 # Optional. Leave empty locally, or use Cloudflare's published always-pass test secret,
-# 1x0000000000000000000000000000000AA, with the test sitekey 1x00000000000000000000AA.
+# 1x0000000000000000000000000000000AA. Then start the pages with the matching test sitekey:
+#   PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run dev
 TURNSTILE_SECRET_KEY=

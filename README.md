@@ -87,9 +87,9 @@ Before the agent can call the model in production it needs:
 
 - two secrets: `npx wrangler secret put OPENAI_API_KEY` and
   `npx wrangler secret put TURNSTILE_SECRET_KEY`;
-- the Turnstile site key at build time, as `PUBLIC_TURNSTILE_SITE_KEY`;
-- nothing else: the daily ceiling (`DAILY_TOKEN_BUDGET`), the model id and the allowed
-  origins are plain `[vars]` in `wrangler.toml`.
+- nothing else: the Turnstile site key is public and sits in `src/lib/site.ts`, and the
+  daily ceiling (`DAILY_TOKEN_BUDGET`), the model id and the allowed origins are plain
+  `[vars]` in `wrangler.toml`.
 
 Without the secrets the site works as it is, and the ask boxes answer from the keyword
 fallback.

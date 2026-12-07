@@ -4,7 +4,7 @@ import AskBrief from "@/components/ask/AskBrief";
 import BriefSheet from "@/components/ask/BriefSheet";
 import { buildBriefView } from "@/lib/brief-view";
 import { DEFAULT_BRIEF, PRESETS } from "@/lib/brief";
-import { FIRM_IN_PRODUCTION, METRICS, SITE } from "@/lib/site";
+import { FIRM_IN_PRODUCTION, METRICS, SITE, TURNSTILE_SITE_KEY } from "@/lib/site";
 import { ABOUT, ABOUT_LEAD, CAPABILITIES, CONTACT_LEAD, DEGREES, EDUCATION_NOTE, FACTS, HEADLINE, LEAD } from "@/lib/about";
 
 const title = `${SITE.name} · AI & software engineer`;
@@ -56,7 +56,7 @@ const jsonLd = {
     slot="rail"
     client:load
     starters={PRESETS.map((p) => p.label)}
-    siteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+    siteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? (import.meta.env.DEV ? "" : TURNSTILE_SITE_KEY)}
   />
 
   <BriefSheet client:load initial={view} lead={LEAD} numbers={METRICS} />

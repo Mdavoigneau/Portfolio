@@ -14,6 +14,12 @@ export const SITE = {
   linkedin: "https://www.linkedin.com/in/mdavoigneau",
 } as const;
 
+/**
+ * The Cloudflare Turnstile site key for davoigneau.com. Public by design: it ships in every
+ * page with an ask box. The secret half is the Worker secret TURNSTILE_SECRET_KEY, never here.
+ */
+export const TURNSTILE_SITE_KEY = "0x4AAAAAAGjsXusOCRDgIcd2";
+
 export interface Metric {
   value: string;
   label: string;

@@ -6,7 +6,7 @@ import Miniature from "@/components/Miniature";
 import { LANES, LEDGER, PROVENANCE_LABEL, STATUS_LABEL, formatProjectMonth, type DatedProject } from "@/lib/projects";
 import { DEMO_INFO, DEMO_PAGES } from "@/lib/demos";
 import { TOOLSETS } from "@/lib/toolsets";
-import { SITE } from "@/lib/site";
+import { SITE, TURNSTILE_SITE_KEY } from "@/lib/site";
 
 export const getStaticPaths: GetStaticPaths = () => LEDGER.map((p) => ({ params: { id: p.id }, props: { p } }));
 
@@ -78,7 +78,7 @@ const jsonLd = {
     starters={starters}
     titles={Object.fromEntries(LEDGER.map((o) => [o.id, o.title]))}
     tools={Boolean(toolset)}
-    siteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+    siteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? (import.meta.env.DEV ? "" : TURNSTILE_SITE_KEY)}
   />
 
   <article>
