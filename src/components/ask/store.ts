@@ -83,7 +83,7 @@ function noteFor(meta: AskMeta): string {
 
 function refusal(error: string, message: string): string {
   if (error === "rate_limited") return "That is a lot of questions in one minute. Give it a moment, then ask again.";
-  if (error === "challenge_failed") return "The bot check did not pass. Reload the page and try again.";
+  if (error === "challenge_failed") return "Cloudflare's check did not go through, so nothing was sent to the model. Ask again, and tick the box if one appears.";
   return message || "That could not be read. Try a shorter message.";
 }
 

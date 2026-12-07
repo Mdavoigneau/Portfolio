@@ -3,6 +3,10 @@
  * Returns a one-use token for the Worker to verify, or undefined when no site key is
  * configured (local development) or the check could not run. The Worker decides what a
  * missing token means; nothing is trusted here.
+ *
+ * The widget renders in the ask form, under the button (see ChallengeSlot). It stays
+ * invisible unless Cloudflare wants a click, and the form is told when that starts and
+ * ends, so it can say why a box appeared.
  */
 
 interface TurnstileApi {
@@ -16,7 +20,19 @@ declare global {
   }
 }
 
+export interface ChallengeUi {
+  /** where the widget goes; without one it falls back to the bottom-right corner */
+  host: HTMLElement | null;
+  /** true when Cloudflare starts asking for a click, false once that is over */
+  onClickNeeded?: (needed: boolean) => void;
+}
+
 const SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+/** Long enough for the invisible check. Past it, the question is sent without a token. */
+const QUIET_MS = 20_000;
+/** Once a click is asked for, the visitor needs time to notice the box and use it. */
+const CLICK_MS = 120_000;
+
 let loading: Promise<void> | null = null;
 
 function load(): Promise<void> {
@@ -34,7 +50,7 @@ function load(): Promise<void> {
   return loading;
 }
 
-export async function turnstileToken(siteKey: string): Promise<string | undefined> {
+export async function turnstileToken(siteKey: string, ui?: ChallengeUi): Promise<string | undefined> {
   if (!siteKey) return undefined;
   try {
     await load();
@@ -45,24 +61,42 @@ export async function turnstileToken(siteKey: string): Promise<string | undefine
   if (!api) return undefined;
 
   return new Promise<string | undefined>((resolve) => {
-    // Shown only if Cloudflare decides the visitor must interact; otherwise it stays invisible.
+    const slot = ui?.host?.isConnected ? ui.host : null;
     const host = document.createElement("div");
-    host.style.cssText = "position:fixed;right:1rem;bottom:1rem;z-index:60";
-    document.body.append(host);
+    if (!slot) host.style.cssText = "position:fixed;right:1rem;bottom:1rem;z-index:60";
+    (slot ?? document.body).append(host);
+
     let id: string | null = null;
+    let timer = 0;
+    let settled = false;
     const finish = (token?: string) => {
+      if (settled) return;
+      settled = true;
       window.clearTimeout(timer);
+      ui?.onClickNeeded?.(false);
       if (id) api.remove(id);
       host.remove();
       resolve(token);
     };
-    const timer = window.setTimeout(() => finish(), 20_000);
+    const giveUpAfter = (ms: number) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => finish(), ms);
+    };
+
+    giveUpAfter(QUIET_MS);
     id = api.render(host, {
       sitekey: siteKey,
       appearance: "interaction-only",
+      size: "flexible",
+      theme: "light",
       callback: (token: string) => finish(token),
       "error-callback": () => finish(),
       "timeout-callback": () => finish(),
+      "before-interactive-callback": () => {
+        giveUpAfter(CLICK_MS);
+        ui?.onClickNeeded?.(true);
+      },
+      "after-interactive-callback": () => ui?.onClickNeeded?.(false),
     });
   });
 }

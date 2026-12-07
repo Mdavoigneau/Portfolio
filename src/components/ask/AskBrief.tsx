@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { LIMITS } from "@/lib/agent-contract";
 import { askBrief, useBrief } from "./store";
+import { ChallengeSlot } from "./ChallengeSlot";
 import { turnstileToken } from "./turnstile";
 
 /**
@@ -18,10 +19,13 @@ export default function AskBrief({ starters, siteKey }: Props) {
   const s = useBrief();
   const [text, setText] = useState("");
   const box = useRef<HTMLTextAreaElement>(null);
+  const challenge = useRef<HTMLDivElement>(null);
+  const [clickNeeded, setClickNeeded] = useState(false);
   const id = useId();
   const asking = s.phase === "asking";
 
-  const send = (t: string) => void askBrief(t, () => turnstileToken(siteKey));
+  const send = (t: string) =>
+    void askBrief(t, () => turnstileToken(siteKey, { host: challenge.current, onClickNeeded: setClickNeeded }));
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
@@ -52,8 +56,9 @@ export default function AskBrief({ starters, siteKey }: Props) {
           placeholder="The role, the team or the problem. A public job ad works too."
         />
         <button type="submit" className="btn mt-3 w-full" disabled={asking || text.trim().length === 0}>
-          {asking ? "Reading the ledger" : "Write my brief"}
+          {asking ? (clickNeeded ? "Waiting for the check" : "Reading the ledger") : "Write my brief"}
         </button>
+        <ChallengeSlot ref={challenge} clickNeeded={clickNeeded} />
       </form>
 
       <p className="mt-3 min-h-[1.1rem] text-[0.8125rem] leading-snug text-ink-2" role="status">

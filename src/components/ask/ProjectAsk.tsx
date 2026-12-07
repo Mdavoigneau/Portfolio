@@ -1,7 +1,8 @@
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { LIMITS, type ToolCall } from "@/lib/agent-contract";
 import { runOnMiniature, type CallResult } from "@/lib/miniature-bridge";
 import { askProject } from "./store";
+import { ChallengeSlot } from "./ChallengeSlot";
 import { turnstileToken } from "./turnstile";
 
 /**
@@ -99,6 +100,8 @@ export default function ProjectAsk({ projectId, starters, titles, tools, siteKey
   const [text, setText] = useState("");
   const [asking, setAsking] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
+  const challenge = useRef<HTMLDivElement>(null);
+  const [clickNeeded, setClickNeeded] = useState(false);
   const id = useId();
 
   async function runCall(base: Omit<Shown, "trace" | "lost">, call: ToolCall) {
@@ -118,7 +121,7 @@ export default function ProjectAsk({ projectId, starters, titles, tools, siteKey
     const q = text.trim();
     if (q.length === 0 || asking) return;
     setAsking(true);
-    const res = await askProject(projectId, q, () => turnstileToken(siteKey));
+    const res = await askProject(projectId, q, () => turnstileToken(siteKey, { host: challenge.current, onClickNeeded: setClickNeeded }));
     setAsking(false);
     if (!res.ok) return setShown({ question: q, answer: "", note: res.note, related: [], trace: null, lost: false });
     const a = res.answer;
@@ -158,8 +161,9 @@ export default function ProjectAsk({ projectId, starters, titles, tools, siteKey
           placeholder={tools ? "Reserve me a desk in Sydney tomorrow" : "How was client data protected?"}
         />
         <button type="submit" className="btn mt-3 w-full" disabled={asking || text.trim().length === 0}>
-          {asking ? "Reading this entry" : "Ask"}
+          {asking ? (clickNeeded ? "Waiting for the check" : "Reading this entry") : "Ask"}
         </button>
+        <ChallengeSlot ref={challenge} clickNeeded={clickNeeded} />
       </form>
       <p className="mt-3 text-[0.8125rem] leading-snug text-ink-2">
         Typed questions go to OpenAI and may be used to improve their models. Keep them non-confidential.
