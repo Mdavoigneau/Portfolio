@@ -14,3 +14,8 @@ cover-letters/
 
 # Local job applications — not for commit
 applications/
+
+# Wrangler local state and local secrets
+.wrangler
+.dev.vars
+.astro

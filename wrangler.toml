@@ -1,12 +1,83 @@
 name = "portfolio"
-compatibility_date = "2026-01-01"
+main = "worker/index.ts"
+compatibility_date = "2026-12-01"
+upload_source_maps = true
 
-# Build the static site first, then deploy ./dist as a Workers static-assets
-# project. `wrangler deploy` runs this build command itself, so the CI deploy
-# command (`npx wrangler deploy`) is self-sufficient.
+# The site is static. `wrangler deploy` runs this build itself, so the CI deploy command
+# (`npx wrangler deploy`) is self-sufficient. `wrangler dev` runs it too.
 [build]
 command = "npm run build"
 
+# Files in ./dist are matched first. The Worker (worker/index.ts) only sees /api/* and
+# requests that matched no file, which it hands back so the site's 404 page is served.
+# run_worker_first is needed for /api/*: without it a browser navigation to an /api/ URL
+# is answered with the 404 page and never reaches the Worker.
 [assets]
 directory = "./dist"
-not_found_handling = "single-page-application"
+binding = "ASSETS"
+not_found_handling = "404-page"
+run_worker_first = ["/api/*"]
+
+# The daily token counter: one SQLite-backed Durable Object (worker/budget.ts).
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "TokenBudget"
+
+# Declares the class to Cloudflare (this replaces the older [[migrations]] list; a Worker
+# uses one or the other, and once deployed with `exports` it cannot go back). It is applied
+# by `wrangler deploy`, not by `wrangler versions upload`.
+[exports.TokenBudget]
+type = "durable-object"
+storage = "sqlite"
+
+# 8 requests a minute per client address on /api/ask (and, counted separately, on
+# /api/health). Counts are per Cloudflare location and approximate by design.
+# namespace_id is any integer not used by another limiter on the account.
+[[ratelimits]]
+name = "ASK_LIMITER"
+namespace_id = "4101"
+
+  [ratelimits.simple]
+  limit = 8
+  period = 60
+
+[vars]
+# "production" everywhere except local dev (.dev.vars sets "development"). Outside
+# development the model is only called when TURNSTILE_SECRET_KEY is set.
+ENVIRONMENT = "production"
+# The ceiling: after this many tokens in a UTC day the agent stops calling the model and
+# answers from the keyword matcher until 00:00 UTC. "0" switches the model off.
+# Every deploy re-applies this file, so change the number here, not in the dashboard.
+# OpenAI's free daily allowance for this model's group was 2.5M or 10M tokens, by usage
+# tier, when checked in December 2026: keep this number at or under yours.
+DAILY_TOKEN_BUDGET = "5000000"
+OPENAI_MODEL = "gpt-5.4-mini-2026-03-17"
+OPENAI_BASE_URL = "https://api.openai.com/v1"
+# Model-dependent. gpt-5.4-mini takes none (its default), low, medium, high, xhigh; some
+# later models reject "none". Empty leaves the model on its own default. Reasoning tokens
+# count against OPENAI_MAX_OUTPUT_TOKENS, so raise that with it.
+OPENAI_REASONING_EFFORT = "none"
+OPENAI_MAX_OUTPUT_TOKENS = "700"
+OPENAI_TIMEOUT_MS = "20000"
+# Sites whose pages may call /api/ask (comma-separated), and whose Turnstile tokens are
+# accepted. localhost on any port is always allowed as an Origin.
+ALLOWED_ORIGINS = "https://davoigneau.com"
+TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+
+# Secrets are never written in this file. Set them once, from a terminal:
+#   npx wrangler secret put OPENAI_API_KEY         without it: offline, reason "no_key"
+#   npx wrangler secret put TURNSTILE_SECRET_KEY   without it: offline, reason "no_challenge"
+# For local dev, copy .dev.vars.example to .dev.vars.
+
+# Workers Logs, with only the lines the Worker writes itself: kind, mode, reason, token
+# counts, status codes and durations. Invocation logs (Cloudflare's automatic record of
+# each request and its metadata) and traces are off, so no visitor detail is stored.
+[observability]
+enabled = true
+
+  [observability.logs]
+  enabled = true
+  invocation_logs = false
+
+  [observability.traces]
+  enabled = false

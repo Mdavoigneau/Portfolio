@@ -1,0 +1,12 @@
+# Local settings for `wrangler dev`. Copy this file to .dev.vars (which is gitignored) and
+# fill it in there. Never put a real key in this file.
+
+# Lets the model be called locally without a Turnstile check. Anything else is production.
+ENVIRONMENT=development
+
+# Leave empty to run the keyword matcher only (mode "offline", reason "no_key").
+OPENAI_API_KEY=
+
+# Optional. Leave empty locally, or use Cloudflare's published always-pass test secret,
+# 1x0000000000000000000000000000000AA, with the test sitekey 1x00000000000000000000AA.
+TURNSTILE_SECRET_KEY=

@@ -1,0 +1,158 @@
+---
+import Desk from "@/layouts/Desk.astro";
+import { LANE_TOTALS, LEDGER, PROVENANCE_LABEL, STATUS_LABEL, formatProjectMonth } from "@/lib/projects";
+import { hasAnyDemo } from "@/lib/demos";
+import { SITE } from "@/lib/site";
+
+const total = LEDGER.length;
+const inProduction = LEDGER.filter((p) => p.status === "prod").length;
+const title = `All ${total} systems · ${SITE.name}`;
+const description = `The full ledger: ${total} systems built end to end, ${inProduction} of them in production, grouped by what they do. Every figure is marked with where it came from.`;
+const hours = (n: number) => Math.round(n).toLocaleString("en-AU");
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  name: `Systems built by ${SITE.name}`,
+  numberOfItems: total,
+  itemListElement: LEDGER.map((p, i) => ({
+    "@type": "ListItem",
+    position: i + 1,
+    name: p.title,
+    url: `${SITE.url}/work/${p.id}/`,
+  })),
+};
+---
+
+<Desk title={title} description={description} path="/work/" jsonLd={jsonLd} back={{ href: "/", label: "Back to the brief" }}>
+  <div slot="rail" class="mt-8 lg:mt-12">
+    <label for="filter" class="block text-[0.9375rem] font-semibold text-ink">Filter the register</label>
+    <input id="filter" type="search" class="field mt-2.5" placeholder="A word: agent, SQLite, audit" autocomplete="off" />
+    <p id="filter-count" class="mt-2 min-h-[1.1rem] text-[0.8125rem] text-ink-2" role="status"></p>
+    <p class="mt-1 text-[0.8125rem] leading-snug text-ink-2">Each system has its own page, where you can ask about it.</p>
+
+    <nav aria-label="Kinds of work" class="mt-5 lg:mt-6">
+      <span class="text-sm text-ink-2">Jump to</span>
+      <div class="mt-2 flex gap-2 overflow-x-auto pb-1 lg:grid lg:overflow-visible lg:pb-0">
+      {
+        LANE_TOTALS.map((l) => (
+          <a href={`#${l.lane}`} class="chip flex items-baseline justify-between gap-3 no-underline max-lg:w-auto max-lg:shrink-0 max-lg:whitespace-nowrap">
+            <span>{l.title}</span>
+            <span class="tnum text-ink-2">{l.entries.length}</span>
+          </a>
+        ))
+      }
+      </div>
+    </nav>
+  </div>
+
+  <p class="flex flex-wrap gap-x-7 gap-y-1 text-sm text-ink-2">
+    <span class="font-semibold text-ink">The register</span>
+    <a href="/ledger.json" class="font-medium text-ink-2 underline decoration-line-strong underline-offset-4 lg:ml-auto">The ledger as JSON</a>
+  </p>
+  <h1 class="mt-5 max-w-[53rem] text-[2rem] leading-[1.12] sm:text-[2.5rem]">All {total} systems, by what they do.</h1>
+  <p class="prose-brief mt-5 max-w-[40rem] text-ink-2">
+    Built end to end, {inProduction} of them in production. Each figure says where it came from.
+  </p>
+  <p class="mt-5 text-sm text-ink-2">
+    <span class="prov mr-1.5" aria-hidden="true"></span>reported by the team using it
+    <span class="prov prov-self ml-5 mr-1.5" aria-hidden="true"></span>my own estimate
+    <span class="ml-5">no mark: measured, or not a number</span>
+  </p>
+
+  {
+    LANE_TOTALS.map((l) => (
+      <section id={l.lane} class="lane mt-10 scroll-mt-6">
+        <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-lg bg-mint/60 px-3 py-2.5">
+          <h2 class="font-sans text-[1.0625rem] font-semibold tracking-normal">
+            {l.title}
+            <span class="ml-2 text-[0.9375rem] font-normal text-mint-deep/80">{l.blurb}</span>
+          </h2>
+          <p class="tnum text-[0.9375rem] text-mint-deep">
+            <span class="lane-count">{l.entries.length}</span> systems
+            {l.teamHours > 0 && (
+              <span class="ml-4">
+                <span class="prov mr-1.5" aria-hidden="true" />
+                <b class="font-semibold">{hours(l.teamHours)}</b> hrs a month
+              </span>
+            )}
+            {l.selfHours > 0 && (
+              <span class="ml-4">
+                <span class="prov prov-self mr-1.5" aria-hidden="true" />
+                <b class="font-semibold">{hours(l.selfHours)}</b> hrs a month
+              </span>
+            )}
+          </p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="register">
+            <thead>
+              <tr>
+                <th scope="col" class="w-[5.75rem] max-sm:hidden">Shipped</th>
+                <th scope="col">System</th>
+                <th scope="col" class="num w-[13rem] max-sm:w-[8.5rem]">Headline figure</th>
+                <th scope="col" class="w-[9.5rem] max-md:hidden">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {l.entries.map((p) => {
+                const head = p.metrics[0];
+                const marked = head && (head.provenance === "team" || head.provenance === "self");
+                return (
+                  <tr data-text={`${p.title} ${p.summary} ${p.context} ${p.stack.join(" ")} ${(p.tags ?? []).join(" ")}`.toLowerCase()}>
+                    <td class="tnum whitespace-nowrap text-sm text-ink-3 max-sm:hidden">{formatProjectMonth(p.date)}</td>
+                    <td>
+                      <a class="sys" href={`/work/${p.id}/`}>{p.title}</a>
+                      <span class="mt-0.5 block max-w-[34rem] text-[0.875rem] leading-snug text-ink-2">
+                        {p.summary}
+                        {hasAnyDemo(p.id) && <span class="whitespace-nowrap font-medium text-brand-700"> Has a working miniature.</span>}
+                      </span>
+                    </td>
+                    <td class="num">
+                      {head && (
+                        <span title={PROVENANCE_LABEL[head.provenance]}>
+                          <span class="font-semibold">{head.label}</span>
+                          {marked && <span class={`prov ml-2 ${head.provenance === "self" ? "prov-self" : ""}`} role="img" aria-label={PROVENANCE_LABEL[head.provenance]} />}
+                        </span>
+                      )}
+                    </td>
+                    <td class="text-sm max-md:hidden">{STATUS_LABEL[p.status].replace(" · ", ", ")}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ))
+  }
+  <p id="filter-empty" class="prose-brief mt-10 text-ink-2" hidden>Nothing in the ledger matches that word.</p>
+</Desk>
+
+<script>
+  // The filter is plain text matching in the browser: instant, and it costs nothing.
+  const input = document.querySelector<HTMLInputElement>("#filter");
+  const count = document.querySelector<HTMLElement>("#filter-count");
+  const empty = document.querySelector<HTMLElement>("#filter-empty");
+  const lanes = [...document.querySelectorAll<HTMLElement>("section.lane")];
+  const total = document.querySelectorAll("section.lane tbody tr").length;
+
+  input?.addEventListener("input", () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const lane of lanes) {
+      let inLane = 0;
+      for (const row of lane.querySelectorAll<HTMLTableRowElement>("tbody tr")) {
+        const hit = words.every((w) => (row.dataset.text ?? "").includes(w));
+        row.hidden = !hit;
+        if (hit) inLane += 1;
+      }
+      lane.hidden = inLane === 0;
+      const n = lane.querySelector(".lane-count");
+      if (n) n.textContent = String(inLane);
+      shown += inLane;
+    }
+    if (count) count.textContent = words.length ? `Showing ${shown} of ${total}` : "";
+    if (empty) empty.hidden = shown > 0;
+  });
+</script>

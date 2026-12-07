@@ -15,53 +15,95 @@ derivatives, and build the tools I wish existed.
 
 ## This repository
 
-The source of my portfolio site: a single page that reads everything from one typed
-project ledger (`src/lib/projects.ts`), so the headline numbers, the hours chart and the
-ledger can't drift apart. Several projects open a working miniature on synthetic data.
+The source of my portfolio site. Everything reads from one typed project ledger
+(`src/lib/projects.ts`), so the headline numbers, the register, each system's page, the
+Markdown twins and the text the agent reads cannot drift apart. Several projects open a
+working miniature on synthetic data.
 
-### Stack
+### How it is put together
 
-- **React 18** + **TypeScript** (strict, plus `noUncheckedIndexedAccess`,
-  `exactOptionalPropertyTypes`)
-- **Vite 6**
-- **Tailwind CSS v4** (CSS-first `@theme` tokens)
-- **Radix UI** primitives
-- **CVA + clsx + tailwind-merge** for component variants
-- **d3-scale / d3-shape** for the demos' chart geometry, rendered as raw SVG by hand
-- **lucide-react** for icons
+- **Static pages** (Astro 7). The brief (`/`), the register (`/work/`) and one page per
+  system (`/work/<id>/`) are prerendered to HTML. React is used only for islands: the ask
+  boxes, the brief that reprints when someone asks, and the miniatures, each its own lazy chunk.
+- **One Worker** (`worker/`). It answers `POST /api/ask` and nothing else; every other
+  request is a static file. See "The agent" below.
+- **Readable without a browser.** Every page has a Markdown twin (`/index.md`,
+  `/work/<id>.md`), plus `/llms.txt`, `/ledger.json`, a sitemap and schema.org data. People,
+  crawlers and agents are served the same facts in different formats, never different facts.
+- **Tailwind CSS v4** (CSS-first `@theme` tokens in `src/styles/global.css`), **Radix**
+  primitives, **d3-scale / d3-shape** for the miniatures' chart geometry (raw SVG by hand),
+  **lucide-react** for icons. TypeScript is strict, with `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes`.
 
-No charting wrapper, no UI template.
+### The agent, and what keeps it honest
+
+A visitor can say who is reading (on the brief) or ask about one system (on its page).
+
+- **The model never writes the evidence.** It picks ledger entries and quotes passages from
+  them. The Worker and the page each check that every quote really is in the entry, then the
+  page prints the entry's own sentences with the quote highlighted
+  (`src/lib/brief.ts`). Only a few short, length-capped fields are model-written.
+- **Starters cost nothing.** The three starter briefs and the per-page starter questions are
+  hand-written or answered from the page itself. No model is called.
+- **A daily ceiling.** `DAILY_TOKEN_BUDGET` in `wrangler.toml` (5,000,000 to start) is the
+  number of tokens the Worker may spend per UTC day. Past it, the model is not called and
+  answers come from a keyword match over the ledger (`src/lib/offline-agent.ts`), labelled
+  as such. The same fallback runs if the model is slow, unreachable or not configured.
+- **A front door.** Requests are rate limited per client, checked by Cloudflare Turnstile,
+  size-capped, and accepted from this site's origin only. The visitor's text is never logged.
+- **Tools, where the real system has them.** The team planner's production system exposes
+  typed tools to Claude over MCP. On its page the agent may answer with one tool call
+  (`src/lib/toolsets.ts`); the miniature runs it through the same validator its forms use
+  before anything changes, and the rail shows the call, the check and the result.
+
+The contract between pages and Worker is one file: `src/lib/agent-contract.ts`.
 
 ### Develop
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm run typecheck  # tsc -b, strict
-npm run build      # tsc -b && vite build, into dist/
-npm run preview    # serve the production build
+npm run dev        # the pages, http://localhost:5173
+npm run dev:agent  # builds, then serves ./dist and the Worker on http://localhost:8787
+npm run typecheck  # astro check, then tsc on worker/ (both strict)
+npm run test:agent # the Worker's tests, against a local mock of the model and of Turnstile
+npm run build      # typecheck, then astro build into dist/
 ```
+
+With only `npm run dev`, a typed question is answered by the keyword fallback. Run
+`npm run dev:agent` alongside it and the pages reach the Worker (the dev server forwards
+`/api/*` to port 8787). To call the model locally, copy `.dev.vars.example` to `.dev.vars`
+and put a key in it; `.dev.vars` is gitignored.
+
+`design/directions.html` holds the three first-screen sketches this version grew from. Open
+the file directly in a browser.
 
 ### Deploy
 
-Hosted on Cloudflare (Workers Static Assets), connected to GitHub. On each push,
-`npx wrangler deploy` runs the build (`npm run build`, per `wrangler.toml`) and serves
-`./dist`. `public/_headers` sets security and caching headers.
+Hosted on Cloudflare (Workers Static Assets plus the Worker), connected to GitHub. On each
+push, `npx wrangler deploy` runs the build (`npm run build`, per `wrangler.toml`), uploads
+`./dist` and publishes `worker/`. `public/_headers` sets security and caching headers.
 
-```bash
-npm run deploy     # = npx wrangler deploy (builds, then deploys ./dist)
-```
+Before the agent can call the model in production it needs:
+
+- two secrets: `npx wrangler secret put OPENAI_API_KEY` and
+  `npx wrangler secret put TURNSTILE_SECRET_KEY`;
+- the Turnstile site key at build time, as `PUBLIC_TURNSTILE_SITE_KEY`;
+- nothing else: the daily ceiling (`DAILY_TOKEN_BUDGET`), the model id and the allowed
+  origins are plain `[vars]` in `wrangler.toml`.
+
+Without the secrets the site works as it is, and the ask boxes answer from the keyword
+fallback.
 
 ### A note on the work referenced
 
 Some of the projects described on the site are live systems built for regulated firms.
 **No client identifiers, holdings, account numbers, credentials or screenshots appear
-anywhere in this repository or on the page.** Descriptions are genericised and the demos
-run on synthetic data. Impact figures are real, and each one carries its provenance:
-reported by the team using the tool, or my own estimate.
+anywhere in this repository or on the site.** Descriptions are genericised and the
+miniatures run on synthetic data. Impact figures are real, and each one carries its
+provenance: reported by the team using the tool, or my own estimate.
 
 ### Accessibility
 
-Each row of the hours chart is a button with screen-reader text for its value and where the
-figure came from. There are visible focus states, a skip link, contrast-checked text tokens,
-and full `prefers-reduced-motion` support.
+Every page works without JavaScript: the brief, the register and each system's page are
+plain HTML. There are visible focus states, a skip link, contrast-checked text tokens, and
+full `prefers-reduced-motion` support (the halftone holds still, highlights do not sweep).

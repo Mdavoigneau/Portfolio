@@ -325,6 +325,47 @@ export function validate(action: Action, state: PlannerState): Validation {
   }
 }
 
+/* ---------- calls that arrive from outside ---------- */
+
+const CALL_SHAPE: Record<Action["type"], { required: readonly string[]; optional: readonly string[] }> = {
+  add_event: { required: ["member", "date", "from", "to", "kind"], optional: ["awayType", "note"] },
+  set_day_status: { required: ["member", "date", "location"], optional: ["from", "note"] },
+  reserve_desk: { required: ["office", "date", "name"], optional: [] },
+  book_resource: { required: ["resource", "date", "from", "to", "bookedBy"], optional: ["note"] },
+  get_team_at: { required: ["date", "at"], optional: [] },
+};
+
+const CALL_ENUMS: Record<string, readonly string[]> = {
+  kind: ["desk", "away", "leave"],
+  location: ["office", "home", "leave"],
+};
+
+export type ParsedCall = { ok: true; action: Action } | { ok: false; path: string; message: string };
+
+/** A tool call as a model sends it: a name and string arguments, none of it trusted. This is
+    the shape check (known tool, required arguments, no extras, enums), the part Zod does in
+    production. validate() then checks the action against state, exactly as for a form. */
+export function parseCall(tool: string, args: Readonly<Record<string, string>>): ParsedCall {
+  const shape = (CALL_SHAPE as Record<string, { required: readonly string[]; optional: readonly string[] } | undefined>)[tool];
+  if (!shape) return { ok: false, path: "tool", message: `unknown tool "${tool}"` };
+  for (const key of shape.required) {
+    const value = args[key];
+    if (typeof value !== "string" || value.trim() === "") return { ok: false, path: `args.${key}`, message: "required" };
+  }
+  for (const key of Object.keys(args)) {
+    if (!shape.required.includes(key) && !shape.optional.includes(key)) {
+      return { ok: false, path: `args.${key}`, message: "not an argument of this tool" };
+    }
+  }
+  for (const [key, allowed] of Object.entries(CALL_ENUMS)) {
+    const value = args[key];
+    if (value !== undefined && !allowed.includes(value)) {
+      return { ok: false, path: `args.${key}`, message: `expected one of ${allowed.join(", ")}` };
+    }
+  }
+  return { ok: true, action: { type: tool, args: { ...args } } as Action };
+}
+
 /* ---------- the pure reducer ---------- */
 
 /** Applies an already-validated action; never call with one validate() rejected.

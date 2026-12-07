@@ -1,0 +1,405 @@
+<!doctype html>
+<!--
+  Design exploration, December 2026. Not part of the build (Astro only ships src/pages and public/).
+  Three first screens for davoigneau.com, sketched at 1440 x 900 with real ledger content.
+  Each is frozen just after a visitor has asked something. Static: nothing here calls a model.
+  The halftone is drawn on a canvas by the script at the bottom (a 45 degree dot screen over a
+  moving field). It is original code in the spirit of the "Halftone Forest" reference, using that
+  reference's five colours; it takes one ink colour, so it can be re-inked.
+  View: open this file directly in a browser.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Three directions for davoigneau.com</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Figtree:wght@400;500;600;700&family=Geist+Mono:wght@400;500&family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+/* Forest: the five colours of the halftone reference. Teal: the site's current greens. */
+body{--deep:#16341F;--accent:#2F7A44;--ground:#EEF3E4;--band:#DFE9D0;--hl:#DCEFA6;--ht-ink:#2F7A44;
+  background:#E7E8E2;color:#1B1F1C;font:15px/1.5 Figtree,system-ui,sans-serif;padding:40px 0 90px}
+body[data-ink="teal"]{--deep:#13231C;--accent:#00786F;--ground:#F1F3EC;--band:#E1F7D2;--hl:#D6F3C2;--ht-ink:#00786F}
+.sheet{width:1440px;margin:0 auto}
+.intro h1{font:600 28px/1.2 Figtree,sans-serif;letter-spacing:-.01em}
+.intro p{max-width:78ch;color:#4F5A53;margin-top:6px}
+.ctl{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:14px;color:#4F5A53}
+.ctl span{margin-left:16px}
+.ctl span:first-child{margin-left:0}
+.ctl button{font:500 14px Figtree,sans-serif;border:1px solid #C5C9C0;background:#fff;color:#1B1F1C;border-radius:8px;padding:6px 12px;cursor:pointer;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.ctl button:active{transform:scale(.97)}
+.ctl button[aria-pressed="true"]{background:#1B1F1C;border-color:#1B1F1C;color:#fff}
+.cap{display:flex;align-items:center;gap:14px;margin:48px 2px 12px}
+.cap b{font:600 20px Figtree,sans-serif}
+.cap span{color:#4F5A53}
+.cap .sw{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13.5px;color:#4F5A53}
+.cap .sw i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.14)}
+.cap .sw em{font-style:normal;margin-left:10px}
+.board{width:1440px;height:900px;overflow:hidden;position:relative;border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 18px 40px -24px rgba(0,0,0,.35)}
+canvas.ht{position:absolute;pointer-events:none}
+
+/* ── 1. Statement: one family (Archivo) in three widths, accountant's rules, green-bar bands.
+        The halftone prints the headline number. ── */
+.d1{background:#FDFDFC;color:var(--deep);font-family:Archivo,sans-serif;padding:30px 64px 0;--ink:var(--deep);--mut:#5C6B63;--rule:#D3D9D1}
+.d1 > *{position:relative}
+.d1 > canvas.ht{position:absolute;left:0;top:0}
+.d1 .top{display:flex;align-items:center;justify-content:space-between;font-size:14.5px;height:36px}
+.d1 .who b{font-weight:650;font-stretch:106%}
+.d1 .who span{color:var(--mut);margin-left:12px}
+.d1 .nav{display:flex;align-items:center;gap:18px;font-weight:500;background:#fff;border:1px solid var(--rule);border-radius:10px;padding:4px 4px 4px 5px}
+.d1 .fmt{display:flex;border-radius:7px;overflow:hidden;font-size:13px;background:#F1F3EE}
+.d1 .fmt span{padding:5px 11px;color:var(--mut)}
+.d1 .fmt .on{background:var(--ink);color:#fff}
+.d1 .btn{background:var(--accent);color:#fff;padding:6px 14px;border-radius:7px;font-weight:600}
+.d1 .hero{margin-top:28px;height:182px}
+.d1 h2.h{font-weight:680;font-stretch:112%;font-size:54px;line-height:1.03;letter-spacing:-.025em;max-width:740px}
+.d1 .fact{margin-top:12px;font-size:15.5px;color:var(--mut)}
+.d1 .hero .tot{position:absolute;right:0;top:186px;font-size:14.5px;color:var(--mut)}
+.d1 .ask{margin-top:36px;display:flex;align-items:center;height:58px;border:1.5px solid var(--ink);border-radius:8px;padding:0 10px 0 18px;font-size:19px;background:#fff}
+.d1 .ask label{color:var(--mut);margin-right:16px;font-size:15px}
+.d1 .ask q{quotes:none;flex:1;font-weight:500}
+.d1 .ask q::after{content:"";display:inline-block;width:2px;height:22px;background:var(--accent);vertical-align:-4px;margin-left:3px}
+.d1 .ask kbd{font:500 12.5px Archivo,sans-serif;border:1px solid var(--rule);border-radius:8px;padding:4px 9px;color:var(--mut)}
+.d1 .read{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;color:var(--mut)}
+.d1 .chip{border:1px solid var(--ink);color:var(--ink);border-radius:8px;padding:3px 10px;font-weight:550;background:#fff}
+.d1 .read .sp{flex:1}
+.d1 .read .lg{display:flex;align-items:center;gap:7px;margin-left:14px}
+.d1 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+.d1 .dot.o{background:transparent;border:1.5px solid var(--accent)}
+.d1 .t{margin-top:16px;font-size:15px}
+.d1 .r{display:grid;grid-template-columns:78px 310px 1fr 132px 116px 118px;align-items:center;column-gap:18px;min-height:44px;border-bottom:1px solid var(--rule);padding:0 12px}
+.d1 .r.hd{min-height:32px;font-size:13px;font-weight:600;font-stretch:86%;letter-spacing:.01em;color:var(--mut);border-bottom:1.5px solid var(--ink)}
+.d1 .r .when{color:var(--mut);font-variant-numeric:tabular-nums;font-size:14px}
+.d1 .r b{font-weight:650}
+.d1 .r .d{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d1 .r .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:680;font-size:17px}
+.d1 .r .num .dot{margin-left:8px}
+.d1 .r.hd .num{font-size:13px;font-weight:600}
+.d1 .r .st{font-size:14px}
+.d1 .r .open{font-size:14px;color:var(--accent);font-weight:600;text-align:right}
+.d1 .r.sub{border-bottom:0;border-top:1.5px solid var(--ink);margin-top:-1px}
+.d1 .r.sub .num{border-bottom:4px double var(--ink);justify-self:end;padding:0 0 1px 14px}
+.d1 .r.out{border-bottom:0;min-height:30px;font-size:14px;color:var(--mut);display:block;padding-top:2px}
+.d1 .r.out em{font-style:normal;color:#B4392B;font-weight:650;margin-right:10px}
+.d1 .rest{margin:14px 12px 2px;font-size:13px;font-weight:600;font-stretch:86%;color:var(--mut)}
+.d1 .lane{display:grid;grid-template-columns:20px 1fr 132px 116px 118px;align-items:center;column-gap:18px;min-height:46px;padding:0 12px;background:var(--band);border-radius:8px;margin-top:6px;font-size:15.5px}
+.d1 .lane b{font-weight:650}
+.d1 .lane .d{color:#3F5A3A;margin-left:12px;font-size:14.5px}
+.d1 .lane .num{text-align:right;font-variant-numeric:tabular-nums;font-weight:680;font-size:17px}
+.d1 .lane .num .dot{margin-left:8px}
+.d1 .lane .plus{font-weight:500;font-size:20px;line-height:1}
+.d1 .lane .open{font-size:14px;color:var(--accent);font-weight:600;text-align:right}
+
+/* ── 2. Brief: Literata for the written answer, Figtree for the controls, the highlighter gets a job.
+        The halftone is the desk the sheet lies on. ── */
+.d2{background:var(--ground);color:var(--deep);font-family:Figtree,sans-serif;display:grid;grid-template-columns:372px 1fr;--amber:#F7E4B2;--mut:#5F6B64}
+.d2 > canvas.ht{left:0;top:0}
+.d2 .rail{position:relative;padding:40px 36px 30px 48px;display:flex;flex-direction:column}
+.d2 .who b{font-weight:600;font-size:16px;display:block}
+.d2 .who span{color:var(--mut);font-size:14px}
+.d2 .rail h3{font:600 15px Figtree,sans-serif;margin:52px 0 10px}
+.d2 .box{background:#fff;border:1.5px solid var(--deep);border-radius:10px;padding:14px 16px;font-size:17px;line-height:1.4;min-height:108px}
+.d2 .go{margin-top:12px;background:var(--accent);color:#fff;font-weight:600;padding:11px 16px;border-radius:10px;text-align:center;font-size:15px}
+.d2 .note{font-size:12.5px;line-height:1.45;color:var(--mut);margin-top:12px}
+.d2 .alt{margin-top:22px;display:grid;gap:8px;font-size:14.5px}
+.d2 .alt small{font-size:13.5px;color:var(--mut)}
+.d2 .alt span{border:1px solid #C9CDC4;border-radius:10px;padding:9px 12px;background:#fff}
+.d2 .foot{margin-top:auto;align-self:flex-start;display:flex;gap:22px;font-size:14.5px;font-weight:500;background:#fff;border-radius:10px;padding:9px 16px;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.d2 .paper{position:relative;background:#fff;margin:28px 48px 0 0;border-radius:6px 6px 0 0;padding:44px 0 0 64px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 12px 32px -20px rgba(0,0,0,.25);display:grid;grid-template-columns:640px 1fr;column-gap:44px;align-content:start}
+.d2 .meta{grid-column:1/-1;font-size:13.5px;color:var(--mut);display:flex;gap:32px;margin-bottom:20px}
+.d2 .meta b{color:var(--deep);font-weight:600}
+.d2 h2.h{grid-column:1/-1;font:500 40px/1.12 Literata,serif;letter-spacing:-.012em;max-width:850px;margin-bottom:28px}
+.d2 .ev{display:contents}
+.d2 .ev > div{padding-bottom:22px}
+.d2 .ev h4{font:600 16px Figtree,sans-serif;margin-bottom:5px}
+.d2 .ev p{font:400 18.5px/1.52 Literata,serif}
+.d2 mark{background:linear-gradient(transparent 10%,var(--hl) 10% 90%,transparent 90%);color:inherit;padding:0 .14em;margin:0 -.04em;border-radius:3px}
+.d2 mark.g{background:linear-gradient(transparent 10%,var(--amber) 10% 90%,transparent 90%)}
+.d2 .ev aside{font-size:13.5px;line-height:1.5;color:var(--mut);padding:27px 40px 0 0}
+.d2 .ev aside b{display:block;color:var(--deep);font-weight:600}
+.d2 .ev aside u{text-decoration:none;color:var(--accent);font-weight:600;display:inline-block;margin-top:3px}
+.d2 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px}
+.d2 .dot.o{background:transparent;border:1.5px solid var(--accent)}
+.d2 .next{grid-column:1/-1;display:flex;align-items:center;gap:10px;font-size:14.5px;padding-top:4px}
+.d2 .next small{color:var(--mut);font-size:14px;margin-right:4px}
+.d2 .next span{border:1px solid #C9CDC4;border-radius:10px;padding:8px 13px}
+
+/* ── 3. Desk: deep green rail for the agent, the work in a window; mono only where it is code.
+        The halftone is the stage the window stands on. ── */
+.d3{display:grid;grid-template-columns:468px 1fr;font-family:Figtree,sans-serif;color:#0F1A15;--rule:#E3E5DE;--mut:#5C6B63}
+.d3 .rail{background:var(--deep);color:#EEF9E6;padding:30px 30px 22px;display:flex;flex-direction:column}
+.d3 .who{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.d3 .who b{font-weight:600;font-size:15.5px}
+.d3 .who span{color:rgba(225,247,210,.72)}
+.d3 h2.h{font:600 27px/1.16 Figtree,sans-serif;letter-spacing:-.012em;margin:30px 0 26px;color:#F4FCEE;text-wrap:balance}
+.d3 .me{align-self:flex-end;background:var(--band);color:var(--deep);padding:10px 14px;border-radius:14px 14px 4px 14px;font-size:15.5px;max-width:340px}
+.d3 .trace{margin:18px 0 16px;font:400 12.5px/1.75 "Geist Mono",monospace;color:rgba(225,247,210,.94);border-left:1.5px solid rgba(225,247,210,.28);padding-left:14px}
+.d3 .trace div{display:grid;grid-template-columns:58px 1fr;column-gap:10px}
+.d3 .trace i{font-style:normal;color:rgba(225,247,210,.56)}
+.d3 .trace .ok{color:#B9F09A}
+.d3 .say{font-size:15.5px;line-height:1.5;color:#F4FCEE}
+.d3 .starts{margin-top:auto;display:flex;flex-wrap:wrap;gap:8px;font-size:13.5px}
+.d3 .starts span{border:1px solid rgba(225,247,210,.36);border-radius:999px;padding:6px 12px}
+.d3 .comp{margin-top:12px;display:flex;align-items:center;justify-content:space-between;height:50px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(225,247,210,.3);padding:0 8px 0 16px;color:rgba(225,247,210,.62);font-size:15px}
+.d3 .comp b{background:var(--band);color:var(--deep);font-weight:600;font-size:14px;padding:7px 13px;border-radius:8px}
+.d3 .fine{font-size:12px;line-height:1.45;color:rgba(225,247,210,.62);margin-top:10px}
+.d3 .canvas{position:relative;background:var(--ground);padding:0 48px}
+.d3 .canvas > canvas.ht{left:0;top:0}
+.d3 .bar0{position:relative;display:flex;justify-content:space-between;align-items:center;height:104px}
+.d3 .pill{display:flex;background:#fff;border-radius:12px;padding:4px;font-size:14.5px;box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 20px -14px rgba(0,0,0,.4)}
+.d3 .pill span{padding:8px 15px;border-radius:9px;color:var(--mut)}
+.d3 .pill .on{background:var(--deep);color:#fff;font-weight:600}
+.d3 .pill.links span{color:#0F1A15;font-weight:500}
+.d3 .pill.links .cta{background:var(--accent);color:#fff;font-weight:600}
+.d3 .win{position:relative;background:#fff;border-radius:14px 14px 0 0;height:796px;padding:30px 36px 0;box-shadow:0 1px 2px rgba(0,0,0,.06),0 24px 48px -28px rgba(0,0,0,.45)}
+.d3 .head{display:flex;justify-content:space-between;align-items:flex-end}
+.d3 .head h3{font:600 26px/1.15 Figtree,sans-serif;letter-spacing:-.012em}
+.d3 .head p{color:var(--mut);margin-top:6px;font-size:15px}
+.d3 .seg{display:flex;flex:none;white-space:nowrap;border:1px solid var(--rule);border-radius:10px;padding:3px;font-size:14px;background:#F4F4F0}
+.d3 .seg span{padding:6px 14px;border-radius:7px;color:var(--mut)}
+.d3 .seg .on{background:#fff;color:#0F1A15;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.d3 .bar{margin-top:24px;display:flex;gap:26px;font-size:14.5px;color:var(--mut)}
+.d3 .bar b{color:#0F1A15;font-weight:600}
+.d3 .desks{margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.d3 .desk{border:1px solid var(--rule);border-radius:12px;padding:13px 16px;height:88px;background:#fff;display:flex;flex-direction:column;justify-content:space-between}
+.d3 .desk small{font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums}
+.d3 .desk b{font-weight:600;font-size:15.5px}
+.d3 .desk.free b{font-weight:400;color:#9AA39C}
+.d3 .desk.new{background:var(--hl);border:1.5px solid var(--accent)}
+.d3 .desk.new small{color:var(--deep)}
+.d3 .log{margin-top:14px;display:flex;justify-content:space-between;align-items:center;border:1px solid var(--rule);border-radius:12px;padding:12px 16px;font-size:14.5px}
+.d3 .log code{font:500 13px "Geist Mono",monospace}
+.d3 .log u{text-decoration:none;color:var(--accent);font-weight:600}
+.d3 .from{margin-top:26px;border-top:1px solid var(--rule);padding-top:20px;display:grid;grid-template-columns:1fr 250px;column-gap:44px}
+.d3 .from h4{font:600 15px Figtree,sans-serif;margin-bottom:6px}
+.d3 .from p{font-size:15.5px;line-height:1.55;color:#2A352F}
+.d3 .from dl{font-size:14px;line-height:1.5;color:var(--mut)}
+.d3 .from dt{color:#0F1A15;font-weight:600}
+.d3 .from dd{margin:0 0 8px}
+</style>
+</head>
+<body data-ink="forest">
+<div class="sheet">
+
+  <div class="intro">
+    <h1>Three directions for davoigneau.com</h1>
+    <p>First screens only, sketched at 1440 by 900 with real ledger content. Each is frozen just after a visitor has asked something, because the answered state is where the three differ most. The answer text is illustrative; nothing here calls a model. The halftone is drawn live from one ink colour, so both switches below repaint it.</p>
+    <div class="ctl">
+      <span>Ink</span><button data-ink="forest" aria-pressed="true">Forest, from the halftone reference</button><button data-ink="teal" aria-pressed="false">Teal, the current site</button>
+      <span>Halftone</span><button data-run="1" aria-pressed="true">Drifting</button><button data-run="0" aria-pressed="false">Still</button>
+    </div>
+  </div>
+
+  <!-- ─────────────────────────── 1. STATEMENT ─────────────────────────── -->
+  <div class="cap"><b>1. Statement</b><span>The agent arranges. Your question becomes a filter you can read and edit; the page is one register.</span>
+    <div class="sw"><i style="background:#FDFDFC"></i><i style="background:var(--deep)"></i><i style="background:var(--accent)"></i><i style="background:var(--band)"></i><i style="background:#B4392B"></i><em>Archivo, one family in three widths</em></div></div>
+  <section class="board d1">
+    <canvas class="ht" data-field="numeral" data-w="1440" data-h="300" data-cell="6" data-text="670" role="img" aria-label="670"></canvas>
+    <div class="top">
+      <div class="who"><b>Matteo Davoigneau</b><span>AI and software engineer, Sydney</span></div>
+      <div class="nav">
+        <div class="fmt"><span class="on">Page</span><span>Markdown</span><span>JSON</span></div>
+        <span>Résumé</span><span class="btn">Get in touch</span>
+      </div>
+    </div>
+    <div class="hero">
+      <h2 class="h">I build AI and automation that teams actually use.</h2>
+      <p class="fact">16 systems in production in six months, at one Sydney financial firm.</p>
+      <p class="tot">About 670 hours a month given back, as reported by the teams</p>
+    </div>
+    <div class="ask"><label>Ask the ledger</label><q>what runs an LLM in production?</q><kbd>Enter</kbd></div>
+    <div class="read">
+      <span>Read as</span><span class="chip">uses an LLM</span><span class="chip">in production</span><span class="chip">most hours first</span>
+      <span class="sp"></span>
+      <span class="lg"><i class="dot"></i>reported by the team using it</span><span class="lg"><i class="dot o"></i>my own estimate</span>
+    </div>
+    <div class="t">
+      <div class="r hd"><span>Shipped</span><span>System</span><span>What it does</span><span class="num">Hours a month</span><span>Status</span><span></span></div>
+      <div class="r"><span class="when">Apr 2026</span><b>On-device SMSF document agent</b><span class="d">Answers questions across a fund's documents, entirely on-device</span><span class="num">120<i class="dot o"></i></span><span class="st">In production</span><span class="open">Open miniature</span></div>
+      <div class="r"><span class="when">Jun 2026</span><b>AI email triage and reply drafting</b><span class="d">Drafts constituent replies in an MP's office's own voice</span><span class="num">80<i class="dot"></i></span><span class="st">In production</span><span class="open">Open miniature</span></div>
+      <div class="r"><span class="when">Jun 2026</span><b>AI marketing-compliance reviewer</b><span class="d">First-pass ASIC review with citations; a human always approves</span><span class="num">40<i class="dot o"></i></span><span class="st">In production</span><span class="open">Open miniature</span></div>
+      <div class="r"><span class="when">Mar 2026</span><b>Team planner + natural-language tools</b><span class="d">Firm-wide scheduling, exposed to Claude as live tools over MCP</span><span class="num">10<i class="dot o"></i></span><span class="st">In production</span><span class="open">Open miniature</span></div>
+      <div class="r"><span class="when">Jun 2026</span><b>Firm-wide Claude rollout</b><span class="d">About 30 staff onboarded, each team's setup built around its own work</span><span class="num"></span><span class="st">In production</span><span class="open">Read the case</span></div>
+      <div class="r sub"><span></span><b>This answer, 5 of 25 systems</b><span class="d">80 reported by teams, 170 my own estimate</span><span class="num">250</span><span></span><span></span></div>
+      <div class="r out"><em>Left out</em>On-device meeting transcription: built and working, waiting on hardware, so not in production yet.</div>
+    </div>
+    <div class="rest">The other 20, by what they do</div>
+    <div class="lane"><span class="plus">+</span><span><b>Client-facing workflows</b><span class="d">intake, fact-find, strategy papers, surveys, campaign pages</span></span><span class="num">354<i class="dot"></i></span><span>5 systems</span><span class="open">Show</span></div>
+    <div class="lane"><span class="plus">+</span><span><b>Financial systems of record</b><span class="d">fund registry and unit pricing, proposals, risk, shareholder registry</span></span><span class="num">320<i class="dot"></i></span><span>5 systems</span><span class="open">Show</span></div>
+  </section>
+
+  <!-- ─────────────────────────── 2. BRIEF ─────────────────────────── -->
+  <div class="cap"><b>2. Brief</b><span>The agent answers. Say what you are hiring for; the page becomes a one-page brief with its evidence highlighted.</span>
+    <div class="sw"><i style="background:var(--ground)"></i><i style="background:#FFFFFF"></i><i style="background:var(--deep)"></i><i style="background:var(--accent)"></i><i style="background:var(--hl)"></i><i style="background:#F7E4B2"></i><em>Literata for the answer, Figtree for controls</em></div></div>
+  <section class="board d2">
+    <canvas class="ht" data-field="desk" data-w="372" data-h="900" data-cell="7" aria-hidden="true"></canvas>
+    <div class="rail">
+      <div class="who"><b>Matteo Davoigneau</b><span>AI and software engineer, Sydney</span></div>
+      <h3>Who's reading?</h3>
+      <div class="box">We're hiring an AI engineer to build agents for a finance team.</div>
+      <div class="go">Write my brief</div>
+      <p class="note">Your text goes to OpenAI to write the answer and may be used to improve their models. Keep it non-confidential. Every claim links back to the ledger, which is the source.</p>
+      <div class="alt">
+        <small>Or start from</small>
+        <span>A full-stack role at a fintech</span>
+        <span>Automation for an operations team</span>
+        <span>Paste a public job ad</span>
+      </div>
+      <div class="foot"><span>Résumé</span><span>All 25 systems</span><span>Email</span></div>
+    </div>
+    <div class="paper">
+      <div class="meta"><span>Brief for <b>someone hiring an AI engineer to build agents for a finance team</b></span><span>Drawn from <b>3 of 25 ledger entries</b></span></div>
+      <h2 class="h">Yes. I have shipped agents with scoped tools into production at a regulated firm. Three entries show it best.</h2>
+      <div class="ev">
+        <div><h4>On-device SMSF document agent</h4><p>Answers questions across a fund's documents <mark>entirely on-device</mark>. A <mark>tool-scoped agent loop</mark> streams each step within about a second, and <mark>every answer cites its source</mark>.</p></div>
+        <aside><b>In production</b><i class="dot o"></i>~120 hours a month, my own estimate<br><u>Open the miniature</u></aside>
+      </div>
+      <div class="ev">
+        <div><h4>Team planner + natural-language tools</h4><p>Firm-wide scheduling, exposed to Claude as <mark>live tools over MCP</mark>. <mark>Every model-driven change is validated</mark> before it can touch the database, and errors go back to the model to correct.</p></div>
+        <aside><b>In production</b>40+ users, measured<br><u>Open the miniature</u></aside>
+      </div>
+      <div class="ev">
+        <div><h4>AI marketing-compliance reviewer</h4><p><mark>The model proposes, a human always approves.</mark> An ASIC-aware first pass flags minor and critical issues <mark>with citations</mark> before a reviewer sees the material.</p></div>
+        <aside><b>In production</b><i class="dot o"></i>~40 hours a month, my own estimate<br><u>Open the miniature</u></aside>
+      </div>
+      <div class="ev">
+        <div><h4>What's missing</h4><p>Not in the ledger: <mark class="g">n8n or other low-code automation</mark>. Everything above was built by hand, in code.</p></div>
+        <aside></aside>
+      </div>
+      <div class="next"><small>Ask next</small><span>How was the document agent kept on-device?</span><span>What stops the model changing a booking it shouldn't?</span></div>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────── 3. DESK ─────────────────────────── -->
+  <div class="cap"><b>3. Desk</b><span>The agent operates. It drives a working miniature of a real system, and you see every call it makes.</span>
+    <div class="sw"><i style="background:var(--deep)"></i><i style="background:var(--ground)"></i><i style="background:#FFFFFF"></i><i style="background:var(--accent)"></i><i style="background:var(--hl)"></i><em>Figtree, with Geist Mono only for the trace</em></div></div>
+  <section class="board d3">
+    <div class="rail">
+      <div class="who"><b>Matteo Davoigneau</b><span>AI and software engineer, Sydney</span></div>
+      <h2 class="h">I build AI and automation that teams actually use. Ask it to show you.</h2>
+      <div class="me">Book me a desk in the Sydney office for 12 June.</div>
+      <div class="trace">
+        <div><i>plan</i><span>find a free desk on 12 Jun, then book it</span></div>
+        <div><i>call</i><span>list_desks(office: "Sydney", date: "2026-06-12")</span></div>
+        <div><i>result</i><span>6 of 12 desks free</span></div>
+        <div><i>call</i><span>book_desk(desk: "S-07", date: "2026-06-12")</span></div>
+        <div><i>check</i><span class="ok">passed: desk free, date in range, one desk each</span></div>
+        <div><i>result</i><span>booked</span></div>
+      </div>
+      <p class="say">Done. Desk S-07 is yours on 12 June, and the planner on the right has changed. In production, 40+ people book through this same validated path from Claude.</p>
+      <div class="starts"><span>Strike a unit price</span><span>Review a risky ad</span><span>What did it all save?</span></div>
+      <div class="comp"><span>Ask me to show you something</span><b>Send</b></div>
+      <p class="fine">Runs on a small OpenAI model whose tools only change the synthetic data on this page. Messages may be used to improve their models, so keep them non-confidential.</p>
+    </div>
+    <div class="canvas">
+      <canvas class="ht" data-field="stage" data-w="972" data-h="900" data-cell="7" aria-hidden="true"></canvas>
+      <div class="bar0">
+        <div class="pill"><span class="on">Team planner</span><span>Unit-trust admin</span><span>Ledger, 25 systems</span></div>
+        <div class="pill links"><span>Résumé</span><span class="cta">Get in touch</span></div>
+      </div>
+      <div class="win">
+        <div class="head">
+          <div><h3>Team planner + natural-language tools</h3><p>A miniature of the system 40+ people use to book leave, desks and rooms. Synthetic data.</p></div>
+          <div class="seg"><span>Team day</span><span class="on">Hot desks</span><span>Resources</span></div>
+        </div>
+        <div class="bar"><span><b>Sydney office</b></span><span>12 Jun 2026</span><span><b>7</b> of 12 desks booked</span></div>
+        <div class="desks">
+          <div class="desk"><small>S-01</small><b>Priya Sharma</b></div>
+          <div class="desk"><small>S-02</small><b>Tom Becker</b></div>
+          <div class="desk free"><small>S-03</small><b>Free</b></div>
+          <div class="desk"><small>S-04</small><b>Mei Lin</b></div>
+          <div class="desk free"><small>S-05</small><b>Free</b></div>
+          <div class="desk"><small>S-06</small><b>Jack Doyle</b></div>
+          <div class="desk new"><small>S-07, booked by the agent just now</small><b>You</b></div>
+          <div class="desk free"><small>S-08</small><b>Free</b></div>
+          <div class="desk"><small>S-09</small><b>Noor Haddad</b></div>
+          <div class="desk free"><small>S-10</small><b>Free</b></div>
+          <div class="desk"><small>S-11</small><b>Dmitri Volkov</b></div>
+          <div class="desk free"><small>S-12</small><b>Free</b></div>
+        </div>
+        <div class="log"><span><code>book_desk</code> passed validation: desk free, date in range, one desk per person.</span><u>Undo</u></div>
+        <div class="from">
+          <div><h4>From the ledger</h4><p>Every model-driven mutation is validated before it can touch the database: Zod guards the tool arguments, a hand-rolled validator enforces the booking rules, and validation errors are handed back for correction.</p></div>
+          <dl><dt>In production, 40+ users</dt><dd>Shipped Mar 2026</dd><dt>Built with</dt><dd>Next.js, TypeScript (strict), MCP SDK, SQLite</dd></dl>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script>
+  // Scale the 1440px sheet down to the window; never up.
+  const fit = () => { document.body.style.zoom = Math.min(1, (innerWidth - 32) / 1440); };
+  fit(); addEventListener('resize', fit);
+
+  /* Halftone: a 45 degree dot screen. Each dot's area follows a field value from 0 (paper) to 1 (solid ink).
+     x and y run 0..1 across the canvas, t is time in slowed seconds. */
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const fold = (x, y, t, k) => .5 + .5 * Math.sin(k * (x * .9 + y * .6) + 1.6 * Math.sin(3 * y - 2 * x + t) + t * .6);
+  const FIELD = {
+    // 1. Statement: the folds dissolve toward the headline, and the dots swell inside the numerals.
+    numeral(x, y, t, o, px, py) {
+      const w1 = Math.sin(9 * y + t) * .018, w2 = Math.sin(11 * x - t * .8) * .02;   // the edges breathe, so the patch is never a box
+      const edge = smooth(.555 + w1, .635 + w1, x) * smooth(.13 + w2, .27 + w2, y) * smooth(.90 + w2, .78 + w2, y);
+      if (!edge) return 0;
+      const k = o.mask && px < o.w && py < o.h ? o.mask[((py | 0) * o.w + (px | 0)) * 4 + 3] / 255 : 0, f = fold(x, y, t, 7);
+      return edge * ((.05 + .28 * f) * (1 - k) + (.84 + .16 * f) * k);
+    },
+    // 2. Brief: pools in the bottom-left corner of the desk, clear of every line of text.
+    desk(x, y, t) { const a = smooth(0, 1, (y - .57) * 2.3 - x * .42); return a ? a * (.28 + .72 * fold(x * .8, y * 1.6, t, 6)) : 0; },
+    // 3. Desk: a dense band behind the navigation that thins out down the window's sides.
+    stage(x, y, t) { const a = smooth(.44, .03, y); return a ? a * (.22 + .78 * fold(x, y * 1.4, t, 7)) : 0; }
+  };
+
+  let INK = '#2F7A44', RUN = !matchMedia('(prefers-reduced-motion: reduce)').matches, HT = [], raf = 0, last = 0;
+  const readInk = () => { INK = getComputedStyle(document.body).getPropertyValue('--ht-ink').trim() || INK; };
+
+  function setup(cv) {
+    const w = +cv.dataset.w, h = +cv.dataset.h, c = +cv.dataset.cell || 7, dpr = Math.min(2, devicePixelRatio || 1);
+    cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.width = w * dpr; cv.height = h * dpr;
+    const g = cv.getContext('2d'); g.scale(dpr, dpr);
+    const o = { cv, g, w, h, c, sx: c * 1.4142, sy: c * .7071, f: FIELD[cv.dataset.field], vis: true, mask: null };
+    if (cv.dataset.text) {            // rasterise the numerals once; the field samples their alpha
+      const m = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+      m.font = '800 200px Archivo, sans-serif';
+      if ('fontStretch' in m) m.fontStretch = 'expanded';
+      if ('letterSpacing' in m) m.letterSpacing = '-5px';
+      m.textAlign = 'right'; m.fillText(cv.dataset.text, w - 60, 226);
+      o.mask = m.getImageData(0, 0, w, h).data;
+    }
+    return o;
+  }
+  function draw(o, t) {
+    const { g, w, h, sx, sy, c } = o;
+    g.clearRect(0, 0, w, h); g.fillStyle = INK; g.beginPath();
+    for (let j = 0, y = 0; y < h + sy; y = ++j * sy)
+      for (let x = (j & 1) * sx / 2; x < w + sx; x += sx) {
+        const v = o.f(x / w, y / h, t, o, x, y); if (v < .012) continue;
+        const r = .72 * c * Math.sqrt(v);       // r = .707c is full coverage on this lattice
+        g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.2832);
+      }
+    g.fill();
+  }
+  const paint = now => { const t = RUN ? now / 1000 * .32 : 0; for (const o of HT) if (o.vis || !RUN) draw(o, t); };
+  const loop = now => { if (now - last > 40) { last = now; paint(now); } raf = RUN ? requestAnimationFrame(loop) : 0; };
+  const start = () => { cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(loop); };
+  const io = new IntersectionObserver(es => es.forEach(e => { const o = HT.find(o => o.cv === e.target); if (o) o.vis = e.isIntersecting; }));
+
+  document.querySelectorAll('.ctl button').forEach(b => b.addEventListener('click', () => {
+    const sel = b.dataset.ink ? '[data-ink]' : '[data-run]';
+    if (b.dataset.ink) document.body.dataset.ink = b.dataset.ink; else RUN = b.dataset.run === '1';
+    b.parentElement.querySelectorAll('button' + sel).forEach(x => x.setAttribute('aria-pressed', x === b));
+    readInk(); start();
+  }));
+
+  const init = () => {
+    document.querySelectorAll('.ctl button[data-run]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.run === '1') === RUN));
+    readInk(); HT = [...document.querySelectorAll('canvas.ht')].map(setup); HT.forEach(o => io.observe(o.cv)); start();
+  };
+  (document.fonts ? document.fonts.load('800 200px Archivo').then(() => document.fonts.ready) : Promise.resolve()).then(init, init);
+</script>
+</body>
+</html>

@@ -7,7 +7,9 @@ import * as React from "react";
 import { CornerDownRight, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { TODAY, type PlanningDay, type PlannerState } from "./data";
-import { describeOutcome, formatCall, validate, type Action, type Outcome, type Validation } from "./logic";
+import { registerMiniature, type CallResult } from "@/lib/miniature-bridge";
+import type { ToolCall } from "@/lib/agent-contract";
+import { describeOutcome, formatCall, parseCall, validate, type Action, type Outcome, type Validation } from "./logic";
 import { FOCUS_RING, REVEAL, ValidationLine } from "./controls";
 
 interface Preset {
@@ -64,34 +66,76 @@ interface AskPanelProps {
   day: PlanningDay;
   send: (action: Action) => Validation;
   onReset: () => void;
+  /** called when a validated action has been applied, so the planner can show the tab it landed on */
+  onLanded?: (action: Action) => void;
 }
 
-export default function AskPanel({ state, day, send, onReset }: AskPanelProps) {
+interface Settled {
+  validation: Validation;
+  outcome: Outcome | null;
+}
+
+export default function AskPanel({ state, day, send, onReset, onLanded }: AskPanelProps) {
   const [run, setRun] = React.useState<RunState | null>(null);
 
   const timersRef = React.useRef<number[]>([]);
+  const settleRef = React.useRef<((s: Settled) => void) | null>(null);
   const clearTimers = React.useCallback(() => {
     for (const t of timersRef.current) window.clearTimeout(t);
     timersRef.current = [];
+    // a run that is cut short still answers whoever is waiting on it: nothing was applied
+    settleRef.current?.({ validation: { ok: false, path: "run", message: "interrupted by another call" }, outcome: null });
+    settleRef.current = null;
   }, []);
   React.useEffect(() => clearTimers, [clearTimers]);
 
-  function runPreset(p: Preset) {
+  /** The one run path. A chip and the rail's agent both come through here: show the typed
+      call, show the validator's verdict, and only then let a valid action touch state. */
+  function runAction(id: string, action: Action): Promise<Settled> {
     clearTimers();
-    const action = p.build(day.iso);
     const validation = validate(action, state);
     const outcome = validation.ok ? describeOutcome(action, state) : null;
 
-    setRun({ presetId: p.id, action, stage: 1, validation, outcome: null });
+    setRun({ presetId: id, action, stage: 1, validation, outcome: null });
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    timersRef.current.push(
-      window.setTimeout(() => setRun((r) => (r && r.presetId === p.id ? { ...r, stage: 2 } : r)), reduce ? 0 : 450),
-      window.setTimeout(() => {
-        if (validation.ok) send(action);
-        setRun((r) => (r && r.presetId === p.id ? { ...r, stage: 3, outcome } : r));
-      }, reduce ? 0 : 950)
-    );
+    return new Promise<Settled>((resolve) => {
+      settleRef.current = resolve;
+      timersRef.current.push(
+        window.setTimeout(() => setRun((r) => (r && r.presetId === id ? { ...r, stage: 2 } : r)), reduce ? 0 : 450),
+        window.setTimeout(() => {
+          if (validation.ok) {
+            send(action);
+            onLanded?.(action);
+          }
+          setRun((r) => (r && r.presetId === id ? { ...r, stage: 3, outcome } : r));
+          settleRef.current = null;
+          resolve({ validation, outcome });
+        }, reduce ? 0 : 950)
+      );
+    });
   }
+
+  function runPreset(p: Preset) {
+    void runAction(p.id, p.build(day.iso));
+  }
+
+  /** A call from the ask rail: untrusted strings in, the same staged run, a plain report back. */
+  async function runCall(call: ToolCall): Promise<CallResult> {
+    const parsed = parseCall(call.tool, call.args);
+    if (!parsed.ok) {
+      return { call: `{ tool: "${call.tool}" }`, ok: false, check: `${parsed.path}: ${parsed.message}`, result: null };
+    }
+    const { validation, outcome } = await runAction("agent", parsed.action);
+    return {
+      call: formatCall(parsed.action),
+      ok: validation.ok,
+      check: validation.ok ? "schema ok" : `${validation.path}: ${validation.message}`,
+      result: outcome?.text ?? null,
+    };
+  }
+  const runCallRef = React.useRef(runCall);
+  runCallRef.current = runCall;
+  React.useEffect(() => registerMiniature("team-planner", (call) => runCallRef.current(call)), []);
 
   return (
     <section className="rounded-lg border border-line bg-elevated px-4 py-3">
@@ -109,7 +153,7 @@ export default function AskPanel({ state, day, send, onReset }: AskPanelProps) {
         </button>
       </div>
       <p className="mb-2.5 mt-1 text-xs text-ink-3">
-        four canned prompts; each becomes a typed tool call, validated before any state changes, and lands on the tab it names
+        four canned prompts, or a request typed on the page's rail; each becomes a typed tool call, validated before any state changes
       </p>
       <div className="flex flex-wrap gap-2">
         {PRESETS.map((p) => (

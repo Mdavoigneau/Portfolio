@@ -1,0 +1,122 @@
+---
+import Desk from "@/layouts/Desk.astro";
+import AskBrief from "@/components/ask/AskBrief";
+import BriefSheet from "@/components/ask/BriefSheet";
+import { buildBriefView } from "@/lib/brief-view";
+import { DEFAULT_BRIEF, PRESETS } from "@/lib/brief";
+import { FIRM_IN_PRODUCTION, METRICS, SITE } from "@/lib/site";
+import { ABOUT, ABOUT_LEAD, CAPABILITIES, CONTACT_LEAD, DEGREES, EDUCATION_NOTE, FACTS, HEADLINE, LEAD } from "@/lib/about";
+
+const title = `${SITE.name} · AI & software engineer`;
+const description = `AI & software engineer in Sydney. I build AI and automation that teams actually use: ${FIRM_IN_PRODUCTION} systems put into production in six months at a financial firm, and a firm-wide Claude rollout.`;
+const view = buildBriefView(DEFAULT_BRIEF);
+
+const me = `${SITE.url}/#me`;
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE.url}/#site`, url: SITE.url, name: SITE.name, inLanguage: "en-AU" },
+    {
+      "@type": "ProfilePage",
+      "@id": `${SITE.url}/#page`,
+      url: `${SITE.url}/`,
+      name: title,
+      isPartOf: { "@id": `${SITE.url}/#site` },
+      mainEntity: { "@id": me },
+    },
+    {
+      "@type": "Person",
+      "@id": me,
+      name: SITE.name,
+      url: `${SITE.url}/`,
+      jobTitle: "AI and software engineer",
+      description: HEADLINE,
+      address: { "@type": "PostalAddress", addressLocality: "Sydney", addressCountry: "AU" },
+      alumniOf: { "@type": "CollegeOrUniversity", name: "Université de Bordeaux" },
+      knowsLanguage: ["en", "fr"],
+      knowsAbout: [
+        "AI agents",
+        "Model Context Protocol",
+        "Claude API",
+        "Retrieval-augmented generation",
+        "Process automation",
+        "TypeScript",
+        "React",
+        "Python",
+        "Funds administration",
+      ],
+      sameAs: [SITE.linkedin, SITE.github],
+    },
+  ],
+};
+---
+
+<Desk title={title} description={description} path="/" markdown="/index.md" jsonLd={jsonLd}>
+  <AskBrief
+    slot="rail"
+    client:load
+    starters={PRESETS.map((p) => p.label)}
+    siteKey={import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+  />
+
+  <BriefSheet client:load initial={view} lead={LEAD} numbers={METRICS} />
+
+  <section id="about" class="mt-16 border-t border-line pt-10">
+    <h2 class="max-w-[40rem] text-[1.75rem] sm:text-[2rem]">{ABOUT_LEAD}</h2>
+    <div class="row mt-6">
+      <div class="prose-brief space-y-4 text-ink-2">
+        {ABOUT.map((p) => <p>{p}</p>)}
+      </div>
+      <aside class="text-sm leading-relaxed text-ink-2">
+        <h3 class="font-sans text-sm font-semibold tracking-normal text-ink">Education</h3>
+        <ul class="mt-2 space-y-3">
+          {
+            DEGREES.map((d) => (
+              <li>
+                <span class="block font-medium text-ink">{d.qualification}</span>
+                <span class="block">{d.detail}</span>
+              </li>
+            ))
+          }
+        </ul>
+        <p class="mt-3">{EDUCATION_NOTE}</p>
+        <h3 class="mt-6 font-sans text-sm font-semibold tracking-normal text-ink">At a glance</h3>
+        <dl class="mt-2 space-y-3">
+          {
+            FACTS.map((f) => (
+              <div>
+                <dt class="font-medium text-ink">{f.label}</dt>
+                <dd>{f.value}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </aside>
+    </div>
+  </section>
+
+  <section id="how" class="mt-14 border-t border-line pt-10">
+    <h2 class="max-w-[40rem] text-[1.75rem] sm:text-[2rem]">The same few strengths, across very different work.</h2>
+    <dl class="mt-7 grid max-w-[58rem] gap-x-11 gap-y-7 md:grid-cols-2">
+      {
+        CAPABILITIES.map((c) => (
+          <div>
+            <dt class="font-semibold text-ink">{c.title}</dt>
+            <dd class="mt-1 leading-relaxed text-ink-2">{c.body}</dd>
+          </div>
+        ))
+      }
+    </dl>
+  </section>
+
+  <section id="contact" class="mt-14 border-t border-line pt-10">
+    <h2 class="max-w-[40rem] text-[1.75rem] sm:text-[2rem]">If it eats your team's week, it's worth building well.</h2>
+    <p class="prose-brief mt-4 max-w-[40rem] text-ink-2">{CONTACT_LEAD}</p>
+    <p class="mt-6 flex flex-wrap items-center gap-3">
+      <a class="btn no-underline" href={`mailto:${SITE.email}`}>{SITE.email}</a>
+      <a class="chip w-auto no-underline" href={SITE.phoneHref}>{SITE.phone}</a>
+      <a class="chip w-auto no-underline" href={SITE.resume}>Read the résumé</a>
+    </p>
+    <p class="mt-4 text-sm text-ink-3">{SITE.location}</p>
+  </section>
+</Desk>

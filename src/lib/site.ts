@@ -1,4 +1,4 @@
-import { FIRM_SYSTEMS, FIRM_TEAM_HOURS } from "@/lib/projects";
+import { FIRM_SYSTEMS, FIRM_TEAM_HOURS } from "./projects";
 
 export const SITE = {
   name: "Matteo Davoigneau",
@@ -8,22 +8,11 @@ export const SITE = {
   phone: "0481 101 988",
   phoneHref: "tel:+61481101988",
   site: "davoigneau.com",
+  url: "https://davoigneau.com",
   resume: "/resume.html",
   github: "https://github.com/Mdavoigneau/Portfolio",
   linkedin: "https://www.linkedin.com/in/mdavoigneau",
 } as const;
-
-export interface NavLink {
-  href: string;
-  label: string;
-}
-
-export const NAV: NavLink[] = [
-  { href: "#work", label: "Work" },
-  { href: "#ledger", label: "Ledger" },
-  { href: "#about", label: "About" },
-  { href: "#contact", label: "Contact" },
-];
 
 export interface Metric {
   value: string;

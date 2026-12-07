@@ -1,0 +1,19 @@
+---
+import Desk from "@/layouts/Desk.astro";
+import { LEDGER } from "@/lib/projects";
+import { SITE } from "@/lib/site";
+---
+
+<Desk
+  title={`Not in the ledger · ${SITE.name}`}
+  description="That page does not exist. The brief and the full register are one click away."
+  path="/404/"
+  back={{ href: "/", label: "Back to the brief" }}
+>
+  <p class="text-sm text-ink-2"><span class="font-semibold text-ink">404</span></p>
+  <h1 class="mt-5 max-w-[53rem] text-[2rem] leading-[1.12] sm:text-[2.5rem]">That page is not in the ledger.</h1>
+  <p class="prose-brief mt-5 max-w-[40rem] text-ink-2">
+    It may have moved when each system got a page of its own. Start from <a href="/" class="text-brand-700 underline underline-offset-4">the brief</a>,
+    or look through <a href="/work/" class="text-brand-700 underline underline-offset-4">all {LEDGER.length} systems</a>.
+  </p>
+</Desk>

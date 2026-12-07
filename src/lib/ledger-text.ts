@@ -1,0 +1,230 @@
+import {
+  LANE_TOTALS,
+  LANES,
+  LEDGER,
+  PROVENANCE_LABEL,
+  STATUS_LABEL,
+  formatProjectMonth,
+  type DatedProject,
+} from "./projects";
+import { METRICS, SITE } from "./site";
+import { ABOUT, ABOUT_LEAD, CAPABILITIES, DEGREES, EDUCATION_NOTE, FACTS, HEADLINE, LEAD, WORK_NOTE } from "./about";
+import { DEMO_INFO, DEMO_PAGES } from "./demos";
+
+/**
+ * The site as plain text. One set of renderers feeds the Markdown twins (/index.md,
+ * /work/<id>.md), /llms.txt and the corpus the agent reads, so a crawler, an agent and
+ * a person are all told the same thing.
+ */
+
+const laneTitle = (p: DatedProject) => LANES.find((l) => l.id === p.lane)?.title ?? p.lane;
+/** The ledger joins some labels with a middle dot; in plain text a comma reads better. */
+const plain = (s: string) => s.replaceAll(" · ", ", ");
+const url = (path: string) => `${SITE.url}${path}`;
+
+export const entryPath = (id: string) => `/work/${id}/`;
+export const entryMarkdownPath = (id: string) => `/work/${id}.md`;
+
+function metricLines(p: DatedProject): string[] {
+  return p.metrics.map((m) => `- ${m.label} (${PROVENANCE_LABEL[m.provenance].toLowerCase()})`);
+}
+
+function demoLine(p: DatedProject): string | null {
+  const page = DEMO_PAGES[p.id];
+  if (page) return `- Working copy on synthetic data: ${url(page.href)}`;
+  return DEMO_INFO[p.id] ? `- Working miniature on synthetic data: ${url(entryPath(p.id))}#miniature` : null;
+}
+
+/** /work/<id>.md */
+export function entryMarkdown(p: DatedProject): string {
+  return [
+    `# ${p.title}`,
+    "",
+    p.summary,
+    "",
+    `- Context: ${plain(p.context)}`,
+    `- Status: ${plain(STATUS_LABEL[p.status])}`,
+    `- Shipped: ${formatProjectMonth(p.date)}`,
+    `- Kind of work: ${laneTitle(p)}`,
+    `- Page: ${url(entryPath(p.id))}`,
+    demoLine(p),
+    "",
+    "## What it does",
+    "",
+    p.detail,
+    "",
+    "## Why it was hard",
+    "",
+    p.note,
+    "",
+    "## Evidence",
+    "",
+    ...metricLines(p),
+    "",
+    "## Built with",
+    "",
+    p.stack.join(", "),
+    "",
+    `Part of the ledger at ${url("/work/")}. Built by ${SITE.name}, ${SITE.role}, ${SITE.location}.`,
+    "",
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
+}
+
+function ledgerList(link: (p: DatedProject) => string): string[] {
+  const out: string[] = [];
+  for (const lane of LANE_TOTALS) {
+    out.push(`### ${lane.title}`, "");
+    for (const p of lane.entries) {
+      const head = p.metrics[0];
+      out.push(`- [${p.title}](${link(p)}): ${p.summary}${head ? ` ${head.label}, ${PROVENANCE_LABEL[head.provenance].toLowerCase()}.` : ""}`);
+    }
+    out.push("");
+  }
+  return out;
+}
+
+/** /index.md */
+export function siteMarkdown(): string {
+  return [
+    `# ${SITE.name}`,
+    "",
+    `${SITE.role}, ${SITE.location}.`,
+    "",
+    HEADLINE,
+    "",
+    LEAD,
+    "",
+    "## The numbers",
+    "",
+    ...METRICS.map((m) => `- ${m.value} ${m.label}`),
+    "",
+    "The hours count only what the teams using the tools reported. Every figure in the ledger says where it came from.",
+    "",
+    "## About",
+    "",
+    ABOUT_LEAD,
+    "",
+    ...ABOUT.flatMap((p) => [p, ""]),
+    "## Education",
+    "",
+    ...DEGREES.map((d) => `- ${d.qualification}. ${d.detail}`),
+    "",
+    EDUCATION_NOTE,
+    "",
+    "## At a glance",
+    "",
+    ...FACTS.map((f) => `- ${f.label}: ${f.value}`),
+    "",
+    "## How I work",
+    "",
+    ...CAPABILITIES.map((c) => `- ${c.title}. ${c.body}`),
+    "",
+    `## The ledger: ${LEDGER.length} systems`,
+    "",
+    ...ledgerList((p) => url(entryMarkdownPath(p.id))),
+    "## Contact",
+    "",
+    `- Email: ${SITE.email}`,
+    `- LinkedIn: ${SITE.linkedin}`,
+    `- GitHub: ${SITE.github}`,
+    `- Résumé: ${url(SITE.resume)}`,
+    "",
+    `A note on the work: ${WORK_NOTE}`,
+    "",
+  ].join("\n");
+}
+
+/** /llms.txt, in the llmstxt.org shape: a title, a summary, then sections of links. */
+export function llmsTxt(): string {
+  return [
+    `# ${SITE.name}`,
+    "",
+    `> ${SITE.role} in ${SITE.location}. ${HEADLINE} This site is a ledger of ${LEDGER.length} systems, each with its own page; every impact figure says whether the team using the tool reported it or it is the author's own estimate.`,
+    "",
+    "Every page has a Markdown twin: add `.md` to a system's URL without the trailing slash. The employer behind most entries is deliberately unnamed, and no client data appears anywhere.",
+    "",
+    "## Start here",
+    "",
+    `- [The whole site as one Markdown file](${url("/index.md")}): who I am, the headline numbers, and every system with a one-line summary`,
+    `- [The ledger as JSON](${url("/ledger.json")}): every entry with status, dates, metrics and their provenance`,
+    `- [Résumé](${url(SITE.resume)})`,
+    "",
+    "## Systems",
+    "",
+    ...LEDGER.map((p) => `- [${p.title}](${url(entryMarkdownPath(p.id))}): ${p.summary}`),
+    "",
+    "## Optional",
+    "",
+    `- [The register, grouped by kind of work](${url("/work/")})`,
+    `- [Source of this site](${SITE.github})`,
+    "",
+  ].join("\n");
+}
+
+/** /ledger.json */
+export function ledgerJson(): unknown {
+  return {
+    person: { name: SITE.name, role: SITE.role, location: SITE.location, site: SITE.url, email: SITE.email, linkedin: SITE.linkedin, github: SITE.github },
+    headline: HEADLINE,
+    numbers: METRICS,
+    provenance: PROVENANCE_LABEL,
+    lanes: LANES,
+    entries: LEDGER.map((p) => ({
+      id: p.id,
+      url: url(entryPath(p.id)),
+      markdown: url(entryMarkdownPath(p.id)),
+      title: p.title,
+      context: p.context,
+      lane: p.lane,
+      status: p.status,
+      statusLabel: plain(STATUS_LABEL[p.status]),
+      shipped: p.date,
+      summary: p.summary,
+      detail: p.detail,
+      note: p.note,
+      stack: p.stack,
+      metrics: p.metrics,
+      tags: p.tags ?? [],
+      miniature: Boolean(DEMO_INFO[p.id] ?? DEMO_PAGES[p.id]),
+    })),
+  };
+}
+
+/**
+ * What the agent reads: who I am, then every entry in a compact, labelled form. The ids are
+ * the only ones it may cite, and the summary, detail and note are the only text it may quote.
+ */
+export function corpus(): string {
+  const who = [
+    `NAME: ${SITE.name}`,
+    `ROLE: ${SITE.role}, ${SITE.location}`,
+    `HEADLINE: ${HEADLINE}`,
+    `NUMBERS: ${METRICS.map((m) => `${m.value} ${m.label}`).join("; ")}`,
+    `ABOUT: ${ABOUT.join(" ")}`,
+    `EDUCATION: ${DEGREES.map((d) => `${d.qualification}, ${d.detail}`).join(" ")} ${EDUCATION_NOTE}`,
+    `AT A GLANCE: ${FACTS.map((f) => `${f.label}: ${f.value}`).join(" ")}`,
+    `HOW I WORK: ${CAPABILITIES.map((c) => `${c.title}. ${c.body}`).join(" ")}`,
+    `CONTACT: Email is the quickest way to reach me: ${SITE.email}. The contact section of the home page also has a phone number, and the footer links LinkedIn and GitHub.`,
+    `CONFIDENTIALITY: ${WORK_NOTE}`,
+  ].join("\n");
+
+  const entries = LEDGER.map((p) =>
+    [
+      `## ${p.id}`,
+      `title: ${p.title}`,
+      `context: ${plain(p.context)}`,
+      `kind of work: ${laneTitle(p)}`,
+      `status: ${plain(STATUS_LABEL[p.status])}`,
+      `shipped: ${formatProjectMonth(p.date)}`,
+      `metrics: ${p.metrics.map((m) => `${m.label} (${PROVENANCE_LABEL[m.provenance].toLowerCase()})`).join("; ")}`,
+      `stack: ${p.stack.join(", ")}`,
+      `summary: ${p.summary}`,
+      `detail: ${p.detail}`,
+      `note: ${p.note}`,
+    ].join("\n")
+  ).join("\n\n");
+
+  return `${who}\n\n# THE LEDGER (${LEDGER.length} entries)\n\n${entries}\n`;
+}

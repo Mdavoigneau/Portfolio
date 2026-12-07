@@ -6,7 +6,7 @@
 import * as React from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { cn } from "@/lib/cn";
-import { INITIAL_STATE, TODAY_INDEX, dayAt, type PlannerState } from "./data";
+import { DAYS, INITIAL_STATE, TODAY_INDEX, dayAt, type PlannerState } from "./data";
 import { apply, validate, type Action, type Validation } from "./logic";
 import { FOCUS_RING } from "./controls";
 import TeamDay from "./TeamDay";
@@ -14,6 +14,14 @@ import { HotDesksView, ResourcesView } from "./Bookings";
 import AskPanel from "./AskPanel";
 
 type ReducerAction = Action | { type: "reset" };
+
+/** The tab an applied action shows up on. A read changes nothing, so it keeps the current tab. */
+const TAB_OF: Partial<Record<Action["type"], string>> = {
+  add_event: "day",
+  set_day_status: "day",
+  reserve_desk: "desks",
+  book_resource: "resources",
+};
 
 /** validate-then-apply: an action that fails validation can never change state, no
     matter which surface dispatched it. */
@@ -32,6 +40,7 @@ export default function TeamPlannerDemo() {
   const [state, dispatch] = React.useReducer(plannerReducer, INITIAL_STATE);
   const [dayIndex, setDayIndex] = React.useState(TODAY_INDEX);
   const [resetKey, setResetKey] = React.useState(0);
+  const [tab, setTab] = React.useState("day");
   const day = dayAt(dayIndex);
 
   /** The single dispatch path shared by forms and chips; returns the validator's
@@ -45,12 +54,13 @@ export default function TeamPlannerDemo() {
   function reset() {
     dispatch({ type: "reset" });
     setDayIndex(TODAY_INDEX);
+    setTab("day");
     setResetKey((k) => k + 1); // remounts the views, clearing forms and staged runs
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <Tabs.Root defaultValue="day">
+      <Tabs.Root value={tab} onValueChange={setTab}>
         <Tabs.List aria-label="Planner views" className="mb-3 flex border-b border-line">
           <Tabs.Trigger value="day" className={TAB_TRIGGER}>
             Team day
@@ -73,13 +83,26 @@ export default function TeamPlannerDemo() {
         </Tabs.Content>
       </Tabs.Root>
 
-      <AskPanel key={`ask-${resetKey}`} state={state} day={day} send={send} onReset={reset} />
+      <AskPanel
+        key={`ask-${resetKey}`}
+        state={state}
+        day={day}
+        send={send}
+        onReset={reset}
+        onLanded={(action) => {
+          // show the change where it landed: the right tab, on the day the action names
+          setTab((current) => TAB_OF[action.type] ?? current);
+          const at = DAYS.findIndex((d) => d.iso === action.args.date);
+          if (at >= 0) setDayIndex(at);
+        }}
+      />
 
       <p className="font-mono text-[11px] leading-relaxed text-ink-3">
-        Synthetic team of six across three planning days, clock fixed at 11:20. The plain-English
-        chips are scripted in this miniature, but the tool call, the schema validation and the
-        state mutation mirror production, where Claude calls the same typed tools over MCP. The
-        action validator here is the same shape production uses for all eighteen action types.
+        Synthetic team of six across three planning days, clock fixed at 11:20. The four chips are
+        scripted. A request typed on the page's rail goes to a model, which answers with one typed
+        tool call. Either way the call passes the same validator before any state changes, as in
+        production, where Claude calls these tools over MCP and the validator covers all eighteen
+        action types.
       </p>
     </div>
   );

@@ -1,0 +1,67 @@
+---
+import Base from "./Base.astro";
+import Halftone from "@/components/Halftone.astro";
+import { SITE } from "@/lib/site";
+import { WORK_NOTE } from "@/lib/about";
+import { LEDGER } from "@/lib/projects";
+
+interface Props {
+  title: string;
+  description: string;
+  path: string;
+  markdown?: string;
+  jsonLd?: unknown;
+  /** where the rail's first link under the name goes back to, on inner pages */
+  back?: { href: string; label: string };
+}
+
+const { back, ...head } = Astro.props;
+const links = [
+  { href: "/work/", label: `All ${LEDGER.length} systems` },
+  { href: SITE.resume, label: "Résumé" },
+  { href: `mailto:${SITE.email}`, label: "Email" },
+];
+---
+
+<Base {...head}>
+  <div class="desk">
+    <aside class="rail" aria-label="Ask, and find your way around">
+      <a href="/" class="block w-fit rounded-md no-underline">
+        <span class="block text-base font-semibold leading-snug text-ink">{SITE.name}</span>
+        <span class="block text-sm text-ink-2">AI and software engineer, Sydney</span>
+      </a>
+      {
+        back && (
+          <a href={back.href} class="mt-5 w-fit text-sm font-medium text-brand-700 underline decoration-brand-line underline-offset-4">
+            {back.label}
+          </a>
+        )
+      }
+
+      <slot name="rail" />
+
+      <nav
+        aria-label="Site"
+        class="mt-5 flex w-fit flex-wrap gap-x-5 gap-y-1 rounded-[0.625rem] bg-surface px-4 py-2.5 text-sm font-medium shadow-card lg:mt-auto"
+      >
+        {links.map((l) => <a href={l.href} class="no-underline hover:text-brand-700">{l.label}</a>)}
+      </nav>
+    </aside>
+
+    <main id="main" class="sheet">
+      <slot />
+
+      <footer class="mt-16 border-t border-line pt-6 text-sm leading-relaxed text-ink-3">
+        <p class="max-w-[42rem]">{WORK_NOTE}</p>
+        <p class="mt-4 flex flex-wrap gap-x-5 gap-y-1">
+          <span>© {SITE.name}</span>
+          <a href={SITE.github} rel="noopener noreferrer" class="underline decoration-line-strong underline-offset-4">Source on GitHub</a>
+          <a href={SITE.linkedin} rel="noopener noreferrer" class="underline decoration-line-strong underline-offset-4">LinkedIn</a>
+          <a href="/llms.txt" class="underline decoration-line-strong underline-offset-4">For agents: llms.txt</a>
+        </p>
+      </footer>
+    </main>
+
+    <Halftone />
+  </div>
+</Base>

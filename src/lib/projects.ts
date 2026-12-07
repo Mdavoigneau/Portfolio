@@ -486,6 +486,46 @@ export const PROJECTS: Project[] = [
   },
 ];
 
+/** What a system does, for grouping the register. Every project sits in exactly one lane. */
+export type Lane = "ai" | "records" | "workflows" | "automation" | "platform" | "research";
+
+export const LANES: readonly { id: Lane; title: string; blurb: string }[] = [
+  { id: "ai", title: "AI agents and LLM systems", blurb: "agents, retrieval, on-device models, the Claude rollout" },
+  { id: "records", title: "Financial systems of record", blurb: "fund registry and unit pricing, proposals, risk, registries" },
+  { id: "workflows", title: "Client-facing workflows", blurb: "intake, fact-find, strategy papers, surveys, campaign pages" },
+  { id: "automation", title: "Automation and data", blurb: "claims, quotes, telecom analytics, price intelligence, market scanning" },
+  { id: "platform", title: "Platform and security", blurb: "the delivery playbook and a phishing exercise" },
+  { id: "research", title: "Quant research", blurb: "a validated momentum strategy and a signal engine" },
+];
+
+const LANE_OF: Record<string, Lane> = {
+  "claude-rollout": "ai",
+  "smsf-agent": "ai",
+  "compliance-reviewer": "ai",
+  "mp-email": "ai",
+  "team-planner": "ai",
+  "transcription": "ai",
+  "unit-trust": "records",
+  "proposal-engine": "records",
+  "sma-dashboard": "records",
+  "share-registry": "records",
+  "advice-management": "records",
+  "smsf-intake": "workflows",
+  "fact-find": "workflows",
+  "strategy-papers": "workflows",
+  "csat": "workflows",
+  "landing-platform": "workflows",
+  "irep-claim": "automation",
+  "irep-quote": "automation",
+  "orange-analytics": "automation",
+  "refurb-price": "automation",
+  "asx-scanner": "automation",
+  "ai-mds": "platform",
+  "phishing-sim": "platform",
+  "trend-following": "research",
+  "finance-alerts": "research",
+};
+
 /** Approximate build / ship month per project (YYYY-MM), for date ordering. */
 const DATES: Record<string, string> = {
   "orange-analytics": "2024-08",
@@ -517,17 +557,18 @@ const DATES: Record<string, string> = {
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-export function formatProjectDate(ym: string): string {
+/** "Jul 2026", for pages and the machine-readable twins. */
+export function formatProjectMonth(ym: string): string {
   const [y, m] = ym.split("-");
-  const month = MONTHS[Number(m ?? "1") - 1] ?? "";
-  return `${month} '${(y ?? "").slice(2)}`;
+  return `${MONTHS[Number(m ?? "1") - 1] ?? ""} ${y ?? ""}`.trim();
 }
 
 export interface DatedProject extends Project {
   date: string;
+  lane: Lane;
 }
 
-/** Selected Work's card order; a featured project missing from the list goes last. */
+/** The order the general brief draws on; a featured project missing from the list goes last. */
 const FEATURED_ORDER = [
   "unit-trust",
   "claude-rollout",
@@ -590,4 +631,37 @@ export const FIRM_TEAM_HOURS = FIRM_SYSTEMS.reduce((sum, p) => {
 export const LEDGER: DatedProject[] = PROJECTS.map((p) => ({
   ...p,
   date: DATES[p.id] ?? "2026-01",
+  lane: LANE_OF[p.id] ?? "automation",
 })).sort((a, b) => b.date.localeCompare(a.date));
+
+export function getProject(id: string): DatedProject | undefined {
+  return LEDGER.find((p) => p.id === id);
+}
+
+/** An entry's own words: the only text a brief, an answer or a highlight may quote. */
+export function entryText(p: Project): string {
+  return `${p.summary} ${p.detail} ${p.note}`.replace(/\s+/g, " ").trim();
+}
+
+export interface LaneTotal {
+  lane: Lane;
+  title: string;
+  blurb: string;
+  entries: DatedProject[];
+  /** hours a month, split by who reported them */
+  teamHours: number;
+  selfHours: number;
+}
+
+/** The register's lanes, each with its entries (most hours first) and its subtotals. */
+export const LANE_TOTALS: LaneTotal[] = LANES.map((l) => {
+  const entries = LEDGER.filter((p) => p.lane === l.id).sort(
+    (a, b) => (timeSaved(b)?.hours ?? 0) - (timeSaved(a)?.hours ?? 0) || b.date.localeCompare(a.date)
+  );
+  const sum = (who: Provenance) =>
+    entries.reduce((n, p) => {
+      const t = timeSaved(p);
+      return t?.provenance === who ? n + t.hours : n;
+    }, 0);
+  return { lane: l.id, title: l.title, blurb: l.blurb, entries, teamHours: sum("team"), selfHours: sum("self") };
+});
