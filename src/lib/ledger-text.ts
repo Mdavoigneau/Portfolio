@@ -197,7 +197,8 @@ export function ledgerJson(): unknown {
 
 /**
  * What the agent reads: who I am, then every entry in a compact, labelled form. The ids are
- * the only ones it may cite, and the summary, detail and note are the only text it may quote.
+ * the only ones it may cite, and the summary, detail and note are the only text it may quote
+ * (a brief, the summary alone).
  */
 export function corpus(): string {
   const who = [

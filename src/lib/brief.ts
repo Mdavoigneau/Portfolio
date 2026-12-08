@@ -4,8 +4,10 @@ import { HEADLINE } from "./about";
 
 /**
  * A brief is a short answer plus evidence, and the evidence is always the ledger's own
- * sentences. This file turns "entry + quotes" into the text the page shows, and holds the
- * briefs that need no model: the general one and the three starters.
+ * sentences: each entry's summary, written for a reader who does not know the work. The
+ * technical detail stays on the entry's own page. This file turns "entry + quotes" into the
+ * text the page shows, and holds the briefs that need no model: the general one and the
+ * three starters.
  */
 
 export interface Segment {
@@ -23,9 +25,19 @@ export function findQuote(text: string, quote: string): number {
   return exact >= 0 ? exact : text.toLowerCase().indexOf(q.toLowerCase());
 }
 
-/** Keep only the quotes that really are in the entry's own words, in its own casing. */
-export function validQuotes(p: Project, quotes: readonly string[], max: number = LIMITS.maxQuotes): string[] {
-  const text = entryText(p);
+/** What a brief prints for an entry, and so the only text a brief may quote: its summary. */
+export const briefText = (p: Project): string => norm(p.summary);
+
+/**
+ * Keep only the quotes that really are in the entry's own words, in its own casing. An
+ * answer about one entry may quote its summary, detail or note; a brief passes briefText.
+ */
+export function validQuotes(
+  p: Project,
+  quotes: readonly string[],
+  max: number = LIMITS.maxQuotes,
+  text: string = entryText(p)
+): string[] {
   const out: string[] = [];
   for (const raw of quotes) {
     const q = norm(raw);
@@ -39,13 +51,13 @@ export function validQuotes(p: Project, quotes: readonly string[], max: number =
   return out;
 }
 
-/** Drop evidence that names no real entry; keep each entry once; trim its quotes to real ones. */
+/** Drop evidence that names no real entry; keep each entry once; trim its quotes to real ones from its summary. */
 export function validEvidence(evidence: readonly Evidence[], max: number = LIMITS.maxEvidence): Evidence[] {
   const out: Evidence[] = [];
   for (const e of evidence) {
     const p = getProject(e.id);
     if (!p || out.some((o) => o.id === e.id)) continue;
-    out.push({ id: p.id, quotes: validQuotes(p, e.quotes) });
+    out.push({ id: p.id, quotes: validQuotes(p, e.quotes, LIMITS.maxQuotes, briefText(p)) });
     if (out.length === max) break;
   }
   return out;
@@ -71,50 +83,48 @@ export function sentenceSpans(text: string): Span[] {
 }
 
 /**
- * The entry's summary, then the sentences that carry the quotes (three sentences at most),
- * with each quote marked. Nothing here is written by a model.
+ * The entry's summary, whole, with each quote marked; quotes that overlap make one mark.
+ * Nothing here is written by a model.
  */
 export function evidenceSegments(p: Project, quotes: readonly string[]): Segment[] {
-  const text = entryText(p);
-  const spans = sentenceSpans(text);
-  const hits = quotes
-    .map((q) => ({ at: findQuote(text, q), len: norm(q).length }))
-    .filter((h) => h.at >= 0);
-  const carries = (s: Span) => hits.some((h) => h.at < s.end && h.at + h.len > s.start);
-  const chosen = spans.filter((s, i) => i === 0 || carries(s)).slice(0, 3);
+  const text = briefText(p);
+  const ranges = quotes
+    .map((q) => ({ a: findQuote(text, q), len: norm(q).length }))
+    .filter((h) => h.a >= 0)
+    .map((h) => ({ a: h.a, b: h.a + h.len }))
+    .sort((x, y) => x.a - y.a);
 
   const out: Segment[] = [];
-  chosen.forEach((s, i) => {
-    const ranges = hits
-      .map((h) => ({ a: Math.max(h.at, s.start), b: Math.min(h.at + h.len, s.end) }))
-      .filter((r) => r.b > r.a)
-      .sort((x, y) => x.a - y.a);
-    let cur = s.start;
-    for (const r of ranges) {
-      if (r.a < cur) continue;
-      if (r.a > cur) out.push({ text: text.slice(cur, r.a), mark: false });
-      out.push({ text: text.slice(r.a, r.b), mark: true });
-      cur = r.b;
-    }
-    if (cur < s.end) out.push({ text: text.slice(cur, s.end), mark: false });
-    if (i < chosen.length - 1) out.push({ text: " ", mark: false });
-  });
+  let cur = 0;
+  for (const r of ranges) {
+    const a = Math.max(r.a, cur);
+    if (r.b <= a) continue;
+    if (a > cur) out.push({ text: text.slice(cur, a), mark: false });
+    const last = out[out.length - 1];
+    if (last?.mark && a === cur) last.text += text.slice(a, r.b);
+    else out.push({ text: text.slice(a, r.b), mark: true });
+    cur = r.b;
+  }
+  if (cur < text.length) out.push({ text: text.slice(cur), mark: false });
   return out;
 }
 
 /* ── Briefs that need no model ─────────────────────────────────────────────── */
 
-/** The passages the general brief highlights, per entry. An entry without any still shows its summary. */
+/**
+ * The passages the general brief highlights, per entry, all from summaries. An entry without
+ * any still shows its summary.
+ */
 const GENERAL_QUOTES: Record<string, string[]> = {
-  "unit-trust": ["compliance enforced by the database itself", "settled history is append-only", "Covered by 1,471 tests and 112 browser flows"],
-  "claude-rollout": ["each team's setup built around its own work", "live tools over MCP", "every client-facing draft keeps a human in the loop"],
-  "smsf-intake": ["advisers and SMSF staff stop chasing information", "re-skins for a new client or use-case in days, not weeks"],
-  "smsf-agent": ["entirely on-device", "every answer is grounded in the source and cited as it goes", "A tool-scoped agent loop"],
-  "proposal-engine": ["Replaced a legacy spreadsheet workflow", "SSO with per-request session revalidation"],
-  "compliance-reviewer": ["The model proposes, a human always approves", "with citations"],
-  "irep-claim": ["submits compliant files in seconds instead of minutes per case", "idempotent submission so a re-run never double-files"],
-  "team-planner": ["live tools over MCP", "Every model-driven mutation is validated before it can touch the database"],
-  "mp-email": ["RAG over 2,300+ historic reply pairs", "runs on Cloud Functions polled every minute"],
+  "unit-trust": ["Runs the back office for six wholesale investment funds", "The compliance rules are built into the records themselves"],
+  "claude-rollout": ["I sat with each team and set it up around their own work", "training for technical and non-technical staff alike"],
+  "smsf-intake": ["so advisers and staff stop chasing information", "can be re-branded for a new client in days"],
+  "smsf-agent": ["Answers questions about a super fund's documents in seconds", "none of the data ever leaves the firm's own machines"],
+  "proposal-engine": ["replacing spreadsheets and decks assembled by hand"],
+  "compliance-reviewer": ["Replaces the email chains behind marketing approvals", "only a person can approve it"],
+  "irep-claim": ["Cut each government repair-incentive claim from minutes to seconds"],
+  "team-planner": ["lets anyone book a desk or a room by asking Claude in plain English"],
+  "mp-email": ["answer constituents faster", "drafts each reply in the office's own voice"],
 };
 
 /**
@@ -137,7 +147,10 @@ export interface Preset {
   brief: BriefAnswer;
 }
 
-/** The three starters under the box. Hand-written, so they cost no tokens and never drift. */
+/**
+ * The three starters under the box. Hand-written, so they cost no tokens and never drift.
+ * Like every brief, they say what the work achieved in everyday words and quote summaries only.
+ */
 export const PRESETS: Preset[] = [
   {
     id: "agents",
@@ -147,19 +160,19 @@ export const PRESETS: Preset[] = [
       onTopic: true,
       reader: "someone hiring an AI engineer to build agents for a finance team",
       headline:
-        "Yes. I have shipped agents with scoped tools into production at a regulated firm. Three entries show it best.",
+        "Yes. I have built AI agents for a financial firm's teams: one answers questions from a fund's documents, one books desks and rooms from plain English, and one checks marketing before a person approves it.",
       evidence: [
         {
           id: "smsf-agent",
-          quotes: ["entirely on-device", "every answer is grounded in the source and cited as it goes", "A tool-scoped agent loop"],
+          quotes: ["Answers questions about a super fund's documents in seconds", "with a source for every answer", "none of the data ever leaves the firm's own machines"],
         },
         {
           id: "team-planner",
-          quotes: ["live tools over MCP", "Every model-driven mutation is validated before it can touch the database"],
+          quotes: ["lets anyone book a desk or a room by asking Claude in plain English"],
         },
         {
           id: "compliance-reviewer",
-          quotes: ["The model proposes, a human always approves", "with citations"],
+          quotes: ["Staff can have Claude check it against the firm's rules first", "only a person can approve it"],
         },
       ],
       followups: [],
@@ -173,23 +186,23 @@ export const PRESETS: Preset[] = [
       onTopic: true,
       reader: "someone hiring a full-stack engineer at a fintech",
       headline:
-        "Yes. Most of the ledger is full-stack work for a financial firm: a typed front-end, the schema behind it, and the box it runs on.",
+        "Yes. Most of my work for a financial firm was full-stack: I built each system end to end, from the screens people use to the database and the server it runs on.",
       evidence: [
         {
           id: "unit-trust",
-          quotes: ["compliance enforced by the database itself", "Covered by 1,471 tests and 112 browser flows"],
+          quotes: ["Runs the back office for six wholesale investment funds", "The compliance rules are built into the records themselves"],
         },
         {
           id: "proposal-engine",
-          quotes: ["Replaced a legacy spreadsheet workflow", "SSO with per-request session revalidation"],
+          quotes: ["export it as a finished report and slide deck", "replacing spreadsheets and decks assembled by hand"],
         },
         {
           id: "sma-dashboard",
-          quotes: ["Sharpe, Sortino, beta and Jensen's alpha computed by hand", "Mandate breaches detected against live allocation bands"],
+          quotes: ["how each client portfolio is performing", "whether it has strayed outside its agreed limits"],
         },
         {
           id: "smsf-intake",
-          quotes: ["a single typed questions config", "AES-256-GCM-encrypted PII"],
+          quotes: ["filling in their own details online", "can be re-branded for a new client in days"],
         },
       ],
       followups: [],
@@ -203,23 +216,23 @@ export const PRESETS: Preset[] = [
       onTopic: true,
       reader: "someone who needs automation for an operations team",
       headline:
-        "Yes. The pattern across the ledger is the same each time: sit with the team, find what eats the week, automate it, and count what it gave back.",
+        "Yes. The pattern across my work is the same each time: sit with the team, find what eats the week, automate it, and count what it gave back.",
       evidence: [
         {
           id: "irep-claim",
-          quotes: ["submits compliant files in seconds instead of minutes per case", "idempotent submission so a re-run never double-files"],
+          quotes: ["Cut each government repair-incentive claim from minutes to seconds", "submits a compliant claim"],
         },
         {
           id: "smsf-intake",
-          quotes: ["advisers and SMSF staff stop chasing information"],
+          quotes: ["so advisers and staff stop chasing information"],
         },
         {
           id: "landing-platform",
-          quotes: ["a new page goes live in about an hour", "No page ships without its Playwright suite passing"],
+          quotes: ["put a new campaign page live in about an hour"],
         },
         {
           id: "mp-email",
-          quotes: ["RAG over 2,300+ historic reply pairs", "runs on Cloud Functions polled every minute"],
+          quotes: ["answer constituents faster", "drafts each reply in the office's own voice"],
         },
       ],
       followups: [],

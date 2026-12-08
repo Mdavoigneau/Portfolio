@@ -1,6 +1,6 @@
 import { LEDGER, entryText, getProject, type DatedProject } from "./projects";
 import { LIMITS, type BriefAnswer, type ProjectAnswer } from "./agent-contract";
-import { presetFor, sentenceSpans } from "./brief";
+import { briefText, presetFor, sentenceSpans } from "./brief";
 
 /**
  * The agent with the model switched off: a keyword match over the ledger. It runs in the
@@ -63,9 +63,8 @@ function score(p: DatedProject, ts: readonly string[]): number {
   return n;
 }
 
-/** The entry's sentences that share the most words with the question, short enough to quote. */
-function quotesFor(p: DatedProject, ts: readonly string[], max: number): string[] {
-  const text = entryText(p);
+/** The sentences of text (by default the whole entry) that share the most words with the question, short enough to quote. */
+function quotesFor(p: DatedProject, ts: readonly string[], max: number, text: string = entryText(p)): string[] {
   const hits = (part: string) => {
     const ws = words(part);
     return ts.filter((t) => has(ws, t)).length;
@@ -111,7 +110,7 @@ export function offlineBrief(text: string): BriefAnswer {
     onTopic: true,
     reader: "",
     headline: "These are the closest entries in the ledger for that, matched by keyword.",
-    evidence: ranked.map(({ p }) => ({ id: p.id, quotes: quotesFor(p, ts, 2) })),
+    evidence: ranked.map(({ p }) => ({ id: p.id, quotes: quotesFor(p, ts, 2, briefText(p)) })),
     followups: [],
   };
 }

@@ -69,7 +69,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Daily price-intelligence and margin tool for a low-margin refurbished-phone business of my own.",
+      "Tracks market prices every day for my own low-margin refurbished-phone business and shows what each deal would really earn. It lifted my margins, and other repair shops bought it too.",
     detail:
       "Built to sharpen pricing in a business I ran myself: a daily crawl of the dominant marketplace feeds a margin calculator and a price-momentum read, so every buy-and-sell decision is grounded in where the market actually is. It lifted my margins, and other repair shops ended up buying it too.",
     note:
@@ -88,7 +88,7 @@ export const PROJECTS: Project[] = [
     featured: true,
     kind: "program",
     summary:
-      "Rolled Claude out to ~30 staff across the firm, with each team's setup built around its own work.",
+      "Brought Claude, an AI assistant, to about 30 staff across the firm: I sat with each team and set it up around their own work, with training for technical and non-technical staff alike.",
     detail:
       "I sat with each team to learn how the work actually gets done, then set Claude up around it: knowledge projects built from a team's own procedures and templates, a starter configuration for anyone building with Claude Code, and the firm's scheduling system exposed as live tools over MCP. Training covered technical and non-technical staff alike.",
     note:
@@ -104,7 +104,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: true,
     summary:
-      "Multi-channel SMSF fund-formation intake, built to be re-skinned for bespoke clients.",
+      "Lets clients set up a self-managed super fund by filling in their own details online, so advisers and staff stop chasing information. The same platform can be re-branded for a new client in days.",
     detail:
       "Clients fill in their own details, so advisers and SMSF staff stop chasing information. Deliberately architected as a white-label platform: the same engine re-skins for a new client or use-case in days, not weeks.",
     note:
@@ -120,9 +120,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: true,
     summary:
-      "Registry, unit pricing and distributions for six wholesale funds, with compliance enforced by the database itself.",
+      "Runs the back office for six wholesale investment funds: the register of who owns what, the unit price, and the payouts to investors. The compliance rules are built into the records themselves, so no shortcut can skip them.",
     detail:
-      "The firm's first fund-administration system, now live on AWS with six funds on its register. It carries an application from intake through AML/KYC and wholesale checks to settlement at a forward price, strikes each fund's unit price under FSC Standard 17, and runs distributions end to end, down to reinvested units and the bank payment file. Holding statements, personalised application forms, a mandate-drift dashboard and a due-diligence register grew around that core. Every application, redemption and distribution posts a balanced double-entry journal, and settled history is append-only: a correction can only be a new entry, never an edit.",
+      "The firm's first fund-administration system, now live on AWS with six funds on its register, and reachable only from the firm's office network. It carries an application from intake through AML/KYC and wholesale checks to settlement at a forward price, strikes each fund's unit price under FSC Standard 17, and runs distributions end to end, down to reinvested units and the bank payment file. Holding statements, personalised application forms, a mandate-drift dashboard and a due-diligence register grew around that core. Every application, redemption and distribution posts a balanced double-entry journal, and settled history is append-only: a correction can only be a new entry, never an edit.",
     note:
       "Compliance lives in the schema. CHECK constraints hold application ≥ NAV ≥ redemption, priced in Decimal to four places (six internal); 31 SQLite triggers keep the audit log, the ledger and every struck price append-only, and refuse settlement without AML/KYC and wholesale evidence, whatever code path asks. Forward pricing keys off the receipt date: an application waits, unpriced, for the first strike on or after it, rather than taking a stale price that could dilute existing holders. A declared distribution is booked as a liability, so the unit price falls from the ex-date by construction (NAV = assets − liabilities) and no published price is ever restated. AMIT attribution runs in whole cents (largest remainder per tax character, then single-cent transfers between members), so every character and every member reconciles exactly. Covered by 1,471 tests and 112 browser flows, with the guards sabotage-tested: broken on purpose to confirm the right test fails.",
     stack: ["Python", "Flask", "SQLAlchemy", "SQLite", "WeasyPrint", "Playwright", "AWS"],
@@ -141,7 +141,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Per-portfolio performance, risk and mandate-compliance for a managed-accounts program, plus an investment-committee workspace.",
+      "Shows the investment committee how each client portfolio is performing, how much risk it carries and whether it has strayed outside its agreed limits, with a shared space for minutes and actions.",
     detail:
       "The analytics an investment committee actually needs: per-portfolio performance and risk, mandate-compliance checks against allocation bands, holdings-snapshot reconciliation, and an IC workspace for minutes and action items. Earns time on oversight and keeps everyone across what is happening.",
     note:
@@ -157,7 +157,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: true,
     summary:
-      "The single source of truth for client investment proposals: build, calculate, and export polished PDF / PPTX.",
+      "Lets private-wealth advisers build a client's investment proposal in one place and export it as a finished report and slide deck, replacing spreadsheets and decks assembled by hand.",
     detail:
       "Replaced a legacy spreadsheet workflow and decks previously assembled by hand. Builds multi-asset proposals, blends private-credit sub-funds, and exports board-ready PDF and PPTX.",
     note:
@@ -175,7 +175,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: true,
     summary:
-      "A research agent that answers questions across a fund's documents in seconds, entirely on-device.",
+      "Answers questions about a super fund's documents in seconds, with a source for every answer, and none of the data ever leaves the firm's own machines.",
     detail:
       "Sensitive data never leaves the building; every answer is grounded in the source and cited as it goes. Used across the SMSF team.",
     note:
@@ -193,9 +193,9 @@ export const PROJECTS: Project[] = [
     wentLive: true,
     featured: true,
     summary:
-      "Marketing material goes into a register and moves team by team to a final Compliance sign-off, and staff can check it in their own Claude against an ASIC-based rulebook that Compliance owns.",
+      "Replaces the email chains behind marketing approvals: each piece moves team by team to a final compliance sign-off. Staff can have Claude check it against the firm's rules first, but only a person can approve it.",
     detail:
-      "The model proposes, a human always approves: Claude reads the files and saves numbered Minor / Critical findings with citations, but only a person's click approves, sends back or hands over. Replaced a manual email chain with versioned submissions, an append-only history that builds the status sheet, and per-team deadlines and reminders. Each submission has its own review order of up to six teams, always ending with Compliance. On the production server since November 2026, in a test setup until it goes live.",
+      "Staff check material in their own Claude against an ASIC-based rulebook that Compliance owns. The model proposes, a human always approves: Claude reads the files and saves numbered Minor / Critical findings with citations, but only a person's click approves, sends back or hands over. Replaced a manual email chain with versioned submissions, an append-only history that builds the status sheet, and per-team deadlines and reminders. Each submission has its own review order of up to six teams, always ending with Compliance. On the production server since November 2026, in a test setup until it goes live.",
     note:
       "An MCP server inside the Next.js app, with its own OAuth 2.1 server, gives each person's Claude 12 tools that act as them and draws the register and a submission as MCP Apps cards. Decisions, hand-overs and uploads go through tools only the cards can call, never the model, so material under review cannot talk Claude into approving it. One workflow module owns every state change: files frozen at hand-over, no sign-off by whoever supplied a version, each new version reviewed again from the first team, and SQLite triggers that keep the history, findings and rulebook versions append-only. It began as a server-side review of extracted text, which could not judge layout or prominence; the rebuild hands Claude the files themselves, as images, rendered PDF pages, Office text or HTML source.",
     stack: ["Next.js", "TypeScript (strict)", "SQLite", "MCP and MCP Apps", "OAuth 2.1", "WebAuthn passkeys", "SES"],
@@ -213,9 +213,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: true,
     summary:
-      "Firm-wide scheduling (leave, hot-desking, rooms, intraday events), exposed to Claude as live tools over MCP.",
+      "Shows who is in, on leave or at which desk across the firm, and lets anyone book a desk or a room by asking Claude in plain English.",
     detail:
-      "Anyone can check availability and book in plain English from Claude. Also feeds HR's time-reporting, saving the back-office a few hours a month.",
+      "Firm-wide scheduling (leave, hot-desking, rooms, intraday events), exposed to Claude as live tools over MCP. Anyone can check availability and book in plain English from Claude. Also feeds HR's time-reporting, saving the back-office a few hours a month.",
     note:
       "Daily snapshots give a per-day record of team state; the intraday timeline is rendered from computed segments in pure CSS, with no charting library. Every model-driven mutation is validated before it can touch the database: Zod guards the tool arguments, a hand-rolled validator enforces the booking rules, and validation errors are handed back for correction.",
     stack: ["Next.js", "React", "TypeScript (strict)", "MCP SDK", "SQLite"],
@@ -232,9 +232,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "A full-stack engine for marketing pages: per-campaign copy, theme, forms, CRM sync, E2E tests and auto-deploy.",
+      "Lets the marketing team put a new campaign page live in about an hour, with its sign-up form sending leads straight to the sales system. Marketing now ships about two a week.",
     detail:
-      "Immutable slug-as-route URLs, three-channel lead delivery and per-campaign tests mean a new page goes live in about an hour. Marketing ships roughly two a week.",
+      "A full-stack engine for marketing pages: per-campaign copy, theme, forms, CRM sync, E2E tests and auto-deploy. Immutable slug-as-route URLs, three-channel lead delivery and per-campaign tests mean a new page goes live in about an hour. Marketing ships roughly two a week.",
     note:
       "Three-channel lead delivery (SQLite first, then SES + CRM in parallel via Promise.allSettled) returns success if any channel survives. Honeypot bot-traps are verified by E2E; visitor analytics use weekly-rotated IP hashing for accurate counts without keeping a privacy liability. No page ships without its Playwright suite passing.",
     stack: ["Next.js", "React", "TypeScript (strict)", "Zod", "CI/CD"],
@@ -251,7 +251,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Ranks the ASX universe daily, then overlays live Interactive Brokers ticks only for the candidates that matter.",
+      "Shows a trader which Australian shares are moving most right now, by ranking the whole market on free data and fetching live prices only for the few that matter.",
     detail:
       "Real-time gainers / losers / volume movers for a trader, degrading gracefully to delayed quotes if the live connection drops.",
     note:
@@ -267,9 +267,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Tiered financial-planning fact-find (insurance / comprehensive / investment), filled in by clients, captured straight.",
+      "Replaces paper forms and email back-and-forth: clients fill in their financial details online, in their own time, and the advisers receive a finished PDF.",
     detail:
-      "Advisers share a link; clients complete in their own time with save-and-resume; submission generates a branded PDF and notifies the team. Replaces paper forms and email back-and-forth.",
+      "A tiered fact-find (insurance, comprehensive or investment), filled in by clients and captured straight. Advisers share a link; clients complete in their own time with save-and-resume; submission generates a branded PDF and notifies the team. Replaces paper forms and email back-and-forth.",
     note:
       "Sensitive answers (TFNs, health, asset structures) encrypted at rest with AES-256-GCM; public questionnaire endpoints guarded by per-draft bearer tokens with constant-time comparison; admin gated by SSO + OTP; PDFs generated in-memory and never written to disk.",
     stack: ["Next.js", "React", "TypeScript (strict)", "SQLite", "AES-256-GCM"],
@@ -283,9 +283,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Guided drafting of client strategy papers across three advisory types, with draft persistence and PDF export.",
+      "Walks advisers through writing a client's strategy paper step by step, instead of piecing it together in Word, and produces the finished PDF for them to sign off.",
     detail:
-      "Gives every adviser one structured workflow per paper type instead of re-assembling documents by hand in Word. The app drafts, the adviser signs off.",
+      "Guided drafting across three advisory types, with saved drafts and PDF export. Gives every adviser one structured workflow per paper type instead of re-assembling documents by hand in Word. The app drafts, the adviser signs off.",
     note:
       "Per-adviser draft persistence with AES-256-GCM-encrypted PII columns (unique nonces, tamper detection); two-stage SSO MFA; per-request CSP with nonce + strict-dynamic in production; Vitest coverage for the crypto round-trip and rate limiting.",
     stack: ["Next.js", "React", "TypeScript (strict)", "SQLite", "jsPDF"],
@@ -299,9 +299,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "The advisory team's system of record: client details, assets, goals, fees, estate planning and the full advice and review trail.",
+      "Gives the firm's financial advisers one place for everything about a client, from goals, assets and fees to every piece of advice given, built to replace an off-the-shelf system that did not fit how they work.",
     detail:
-      "Built to replace a commercial advice CRM with one shaped around how the firm's advisers and paraplanners actually work. It is a record system, deliberately not a modelling engine, and is in production with a first group of advisers' client books.",
+      "The advisory team's system of record: client details, assets, goals, fees, estate planning and the full advice and review trail. Built to replace a commercial advice CRM with one shaped around how the firm's advisers and paraplanners actually work. It is a record system, deliberately not a modelling engine, and is in production with a first group of advisers' client books.",
     note:
       "Access control fails closed at three layers (page, server action and SQL scoping), so a row outside a user's scope is never even read. Sensitive fields and attachments are encrypted with AES-256-GCM, and sign-in runs through the firm's SSO with MFA, plus passkeys. The server never builds anything: CI builds, tests and publishes, then a systemd timer pulls the release, takes a backup if the schema version moved, migrates, health-checks and rolls itself back on failure.",
     stack: ["Next.js", "React", "TypeScript (strict)", "SQLite", "AES-256-GCM", "WebAuthn"],
@@ -315,7 +315,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Internal shareholder registry: admins manage records, dividends and payouts; shareholders self-serve statements.",
+      "Replaced a spreadsheet register of the firm's shareholders: staff manage holdings and dividends in one place, and shareholders look up their own statements.",
     detail:
       "Replaced a manual, spreadsheet-based registry. Non-admins get a read-only portal scoped to their own holdings, dividend statements and loan statements.",
     note:
@@ -331,7 +331,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Lifecycle satisfaction surveys for the SMSF service line, with admin-generated links and CSV export.",
+      "Asks clients how the service went at each key moment, from setting up their self-managed super fund to winding it up, so advisers no longer call around to collect feedback.",
     detail:
       "Clients answer a short survey at key touchpoints (setup, takeover, annual review, wind-up); staff generate per-client links and export responses. Advisers stop calling around to gather feedback.",
     note:
@@ -347,7 +347,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "The firm's internal playbook for AI-assisted delivery: deployment, security, auth and governance templates.",
+      "The firm's playbook for building software with AI: the setups, security rules and checklists I wrote down so every new project starts from something proven, not a blank page.",
     detail:
       "Centralises every pattern I built (Next.js + SQLite on a $5–7 instance, security hardening, SSO flows, project governance), so the whole estate is consistent and a new build starts from a known-good baseline rather than a blank page.",
     note:
@@ -363,7 +363,7 @@ export const PROJECTS: Project[] = [
     status: "ready",
     featured: false,
     summary:
-      "Offline meeting transcription with speaker diarization, voiceprint matching across meetings, and an AI accuracy check.",
+      "Turns meeting recordings into written transcripts that show who said what, without the audio ever leaving the office, and flags the passages most likely to be wrong.",
     detail:
       "Turns recordings into timestamped, speaker-labelled transcripts entirely offline, recognising the same speakers across meetings and flagging likely errors for review. Built and working; held from rollout until the on-prem inference hardware is provisioned.",
     note:
@@ -379,7 +379,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "A phishing exercise for staff: a simulated lure, click measurement by team, then a training debrief.",
+      "Tests whether staff would fall for a fake email, measures the results team by team without naming anyone, and turns them into training. The fake page teaches on the spot and collects nothing.",
     detail:
       "Built, deployed and run. Lures are segmented by team (advisers, finance, operations, HR), clicks are measured, and the debrief turns the results into training. Results are reported in aggregate: numbers, not names.",
     note:
@@ -397,9 +397,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "A Power Apps app that takes invoices the sites have approved into a payment batch, stamps the payment run and marks them paid, across 17 business units.",
+      "Lets the accounts team pay suppliers for every business in the group from one place: approved invoices go into a payment batch and are marked paid, and every change is recorded against the person who made it.",
     detail:
-      "The accounts team works the whole payment cycle in one place: the invoices a site has approved, an optional manager approval answered in Outlook or Teams, the batch and its run reference, then paid or rejected. The invoice file never moves. The app changes five columns on it, through one write flow that runs as the person who clicked, so every change stays attributed to them. Live since September 2026 and on all 17 business units since October, each on its own SharePoint site. There is no AI in it.",
+      "The accounts team works the whole payment cycle in one Power Apps app: the invoices a site has approved, an optional manager approval answered in Outlook or Teams, the batch and its run reference, then paid or rejected. The invoice file never moves. The app changes five columns on it, through one write flow that runs as the person who clicked, so every change stays attributed to them. Live since September 2026 and on all 17 business units since October, each on its own SharePoint site. There is no AI in it.",
     note:
       "The speed came from traces, not guesses. Power Apps Monitor showed that the number of sites was not the cost, since their 70 requests ran in parallel, and that one query, head office's paid history, was 94% of the start, so it now waits until the Paid tab is first opened. Measured on the same traces, the start went from 3.45 s to about 0.8 s, requests from 70 to 14 and the payload from 18.9 MB to 5 MB. Approval state lives as bracket tags in an existing comment column that the app and two flows share, so 17 libraries needed no schema change, and one parameterised write flow replaced about 65 per-site Patch blocks. SharePoint's 2,000-row and 5,000-item limits are handled by splitting queries and, on a library of some 37,000 files, by a six-month window. The Power Fx is generated from one source, and every export from Studio is diffed against it.",
     stack: ["Power Apps (Power Fx)", "Power Automate", "SharePoint Online", "Approvals in Outlook and Teams", "Python"],
@@ -417,9 +417,9 @@ export const PROJECTS: Project[] = [
     status: "dev",
     featured: false,
     summary:
-      "Every night it reads each PDF sent to the accounts mailbox, sets aside copies and non-invoices, and files an invoice to its site's month folder when its purchase order proves where it belongs.",
+      "Sorts the group's supplier invoices overnight: it reads what came in by email, sets aside duplicates, and files an invoice only when its purchase order shows where it belongs. Anything unclear waits for a person, and field staff raise purchase orders from a phone app.",
     detail:
-      "Azure Document Intelligence reads each invoice; the rules decide. An invoice files itself only when its PO number sits in a PO book confirmed for a site. Anything else waits for the accounts team with its reason (no PO, a guessed site, a shared book, paper or digital), and a suggested site is only ever a suggestion. It has read the live mail every night since October 2026 in shadow mode: while testing, nothing moves, and the app shows where each invoice would have landed. Alongside it, a phone app lets field staff raise numbered purchase orders offline, live in pilot since October.",
+      "Every night it reads each PDF sent to the accounts mailbox, sets aside copies and non-invoices, and files an invoice to its site's month folder when its purchase order proves where it belongs. Azure Document Intelligence reads each invoice; the rules decide. An invoice files itself only when its PO number sits in a PO book confirmed for a site. Anything else waits for the accounts team with its reason (no PO, a guessed site, a shared book, paper or digital), and a suggested site is only ever a suggestion. It has read the live mail every night since October 2026 in shadow mode: while testing, nothing moves, and the app shows where each invoice would have landed. Alongside it, a phone app lets field staff raise numbered purchase orders offline, live in pilot since October.",
     note:
       "Copies are the hard part. A study of one month's mail, 819 PDFs, found 96 copies: 87 with identical text and 9 resent under the same supplier and number. So each file gets two fingerprints, a hash of its letters and digits and its supplier with a normalised invoice number. A resent copy replaces an earlier one that is still waiting, but once the first has gone through it takes its place only when the PO, the total or the date changed. A statement is set aside when that night's invoices from the same supplier add up to its total within half a cent. All of it runs in a stateless Office Script fed the newest 5,000 rows, with 103 unit tests against Excel mocks, and the supplier matcher scored 272 of 287 right on sample invoices, with 14 left blank and one wrong. Offline PO numbering never hands out the same number on two phones, checked over 10,000 simulated runs.",
     stack: ["Power Apps", "Power Automate", "Azure AI Document Intelligence", "Office Scripts (TypeScript)", "SharePoint", "Deno"],
@@ -436,9 +436,9 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Reads the feedlot's management database for a closed period and writes the gross-margin file the livestock-sales report runs on, replacing a hand-built chain of PDF, spreadsheet and workbook.",
+      "Works out what the feedlot made on each sale of cattle, straight from its own records, replacing a chain of PDFs and spreadsheets put together by hand. Every run checks its own numbers and flags anything that does not add up.",
     detail:
-      "The feedlot's commercial management package holds every cattle movement since 2019, and its month-end allocation spreads cattle, feed and yardage cost across the head. The converter reads it read-only for a chosen window (last month, last quarter, the financial year or a custom range) and writes one CSV row per sale line: the 34 columns of the vendor's gross-margin report plus a cattle class, ready for Power BI. Each run ends in a green, amber or red status line, the details behind it and a separate file of anomalies. In use on the feedlot's reporting PC since November 2026, run on demand.",
+      "It writes the gross-margin file the livestock-sales report runs on, replacing a hand-built chain of PDF, spreadsheet and workbook. The feedlot's commercial management package holds every cattle movement since 2019, and its month-end allocation spreads cattle, feed and yardage cost across the head. The converter reads it read-only for a chosen window (last month, last quarter, the financial year or a custom range) and writes one CSV row per sale line: the 34 columns of the vendor's gross-margin report plus a cattle class, ready for Power BI. Each run ends in a green, amber or red status line, the details behind it and a separate file of anomalies. In use on the feedlot's reporting PC since November 2026, run on demand.",
     note:
       "It reproduces a vendor's printed report from an Access database, developed on a Mac with neither Windows nor Access, and the Windows output came out byte-identical to the Mac replay. All arithmetic stays out of the database engine, which fails on a divide by zero, and a quarter of the reference month's rows had no carcase weight. The column arithmetic reproduces the report's own export for that month cell for cell, 3,740 of 3,740 including every blank. When the feedlot manager's 24-page annotated review left rows unmatched, I traced them to two report bases and rebuilt the selection on the report's real rule: a sale counts on its kill date, deads and transfers on their move date, and over nine months the two bases now bridge to the cent. The guards are for output that is wrong but still adds up: a month with unallocated moves stops the run unless it is marked provisional, a month edited after the fact is graded changed rather than failed, and there is one file per period, so the report can never count a month twice. One variance against the printed totals, in cattle cost, is still open.",
     stack: ["PowerShell", "ODBC (Access, read-only)", "Python", "Tkinter", "PyInstaller", "Power BI"],
@@ -455,7 +455,7 @@ export const PROJECTS: Project[] = [
     status: "dev",
     featured: false,
     summary:
-      "A weekday email of the Australian agriculture news that matters, triaged, summarised and ranked by a model, with a markets table alongside.",
+      "A weekday morning email with the Australian farming news worth reading, picked and summarised by AI, alongside the latest cattle, cotton, fuel and dollar prices.",
     detail:
       "It reads 23 feeds from trade press, industry bodies and general news, keeps the last 24 hours, and lets a model triage the stories, summarise each in 20 to 30 words and rank the top 12, Australian stories first. A policy section flags only government decisions that change rules or money, and a markets table carries cattle, cotton, fuel and the Australian dollar with a 14-day trend. A pilot: it runs every weekday morning as a scheduled cloud routine and sends to one test inbox, and the move to the group's own Azure is waiting on a subscription.",
     note:
@@ -475,7 +475,7 @@ export const PROJECTS: Project[] = [
     status: "dev",
     featured: false,
     summary:
-      "Reads photos of handwritten harvest dockets and checks them against each farm's own log, so the office checks a few amber cells instead of typing every docket.",
+      "Saves the office from typing up handwritten harvest records: it reads a photo of each docket, checks the figures against the farm's own log, and asks a person only about the few it is unsure of.",
     detail:
       "A harvest docket records a harvester's day: the machine, paddock and operator, and its rotor, engine and area meters. A photo dropped into a farm's folder is read in the cloud, its names are matched to that farm's lists, and its numbers are checked against the farm's Excel hectare log. The person who keeps the logs fixes only the cells marked amber, with the photo beside them, and only their Confirm writes a row. In pilot use since 10 November 2026, the start of harvest. It reads better than the local model it replaced, but on the newest docket books it still asks about four cells a docket against the office's bar of one or two, so it is not done.",
     note:
@@ -494,7 +494,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "A phone map for the group's truck drivers that ranks the diesel stops along a route by what they really cost: the price after the group's discount, plus the detour.",
+      "Saves the group money on diesel: a map on the drivers' phones shows which fuel stop on their route is really the cheapest once the group's discount and the detour are counted.",
     detail:
       "Every contract and fuel-card diesel station is on the map with today's price after the group's discount, next to the driver's own position. Given a destination, it ranks the stops within 15 km of the route by price plus the cost of getting there, and hands off to Google Maps, Apple Maps or Waze. The office uploads the suppliers' weekly price files through a link sent by email, and fuel-card prices refresh every 15 minutes from public price feeds. On the group's own Cloudflare account since November 2026.",
     note:
@@ -513,7 +513,7 @@ export const PROJECTS: Project[] = [
     status: "dev",
     featured: false,
     summary:
-      "Turns open satellite imagery into kilograms of dry pasture per hectare for every paddock, on a timeline map, with a forage budget that gives grazing days and carrying capacity.",
+      "Estimates how much feed each paddock holds from free satellite images, so a station manager can plan how many days a herd can graze it and how many head it can carry.",
     detail:
       "Each clear Sentinel-2 pass becomes a ground-cover split, bare, green and dead, then an estimate of dry matter per hectare for each paddock, shown on a map with a date timeline for station managers setting stocking rates. A forage budget turns the estimate into grazing days and carrying capacity for a herd. Built from public sources: open satellite data, an open fractional-cover model, and public rainfall and fire records. A prototype: the biomass figures are an uncalibrated stand-in until field samples are taken, and the forage budget is the verified part.",
     note:
@@ -534,7 +534,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: true,
     summary:
-      "Drafts constituent replies in the office's own voice and extracts diary events, live on a per-minute poll.",
+      "Helps a state MP's office answer constituents faster: AI drafts each reply in the office's own voice, learning from thousands of past replies, and pulls events out of incoming mail for the diary.",
     detail:
       "A retrieval-augmented drafter that turns thousands of historic replies into exemplars, so the office answers constituents faster, plus a diary summariser that pulls structured events out of incoming mail.",
     note:
@@ -555,7 +555,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: true,
     summary:
-      "Turned a manual repair-incentive workflow into a near-instant compliant pipeline: OCR, eligibility, payout rules.",
+      "Cut each government repair-incentive claim from minutes to seconds: the tool gathers the data, reads the device's serial number from a photo, checks eligibility and the payout, and submits a compliant claim.",
     detail:
       "Aggregates data from spreadsheets, the CRM and government APIs, pre-fills claims, extracts device identifiers from photos via OCR, and submits compliant files in seconds instead of minutes per case.",
     note:
@@ -574,7 +574,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Self-service repair-quote and booking engine with an admin back-office; saves a large slice of admin work.",
+      "Lets customers get a repair price and book online without phone tag, while the shop keeps its brands, repairs and prices up to date in one place.",
     detail:
       "Customers get a personalised quote and book without phone tag; the back-office manages brands, models, repairs and prices. Replaced phone-and-email coordination with a self-serve flow.",
     note:
@@ -592,7 +592,7 @@ export const PROJECTS: Project[] = [
     status: "ready",
     featured: false,
     summary:
-      "Turns billions of SMS, email, voice and fax delivery events into readable diagnostics for a telecoms operator.",
+      "Shows a telecoms operator's team why messages fail to arrive and where, across billions of texts, emails, calls and faxes, replacing searches through raw logs and spreadsheets.",
     detail:
       "Multi-channel delivery diagnostics (SMS, email, voice and fax) over an Elasticsearch cluster: delivery-failure causes, geographic distribution by destination country, and per-channel quality, reconciling billing records against message events. Replaced manual log-grepping and spreadsheets. Built as a proof of concept during my apprenticeship; management never formally shipped it, but the team adopted it and kept using it.",
     note:
@@ -652,7 +652,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "A momentum strategy validated across 36 years of market regimes, then deployed live as a monthly rebalancer.",
+      "An investment strategy that follows shares already rising, tested over 36 years of markets, crashes included, and now running live with a monthly rebalance.",
     detail:
       "Honest about survivorship bias and look-ahead leakage. Beats the benchmark on CAGR, drawdown, Sharpe and Calmar across dot-com, GFC, COVID and 2022.",
     note:
@@ -671,7 +671,7 @@ export const PROJECTS: Project[] = [
     status: "prod",
     featured: false,
     summary:
-      "Bollinger-squeeze + MACD breakout signals across 1,000+ equities and 444 crypto pairs, live on GCP.",
+      "Watches over a thousand shares and hundreds of crypto pairs and sends a phone alert when one looks ready to break out, using signals tested on past prices first.",
     detail:
       "Backtested with proper entry/exit mechanics (50/30/20 take-profit pyramid, break-even trailing), deployed on Cloud Run with push notifications and state deduplication across runs.",
     note:

@@ -72,7 +72,7 @@ function noteFor(meta: AskMeta): string {
     case "budget_spent":
       return "Today's model budget is spent, so this is a keyword match over the ledger. The model is back at 00:00 UTC.";
     case "upstream_failed":
-      return "The model did not answer in time, so this is a keyword match over the ledger.";
+      return "The model could not answer just now, so this is a keyword match over the ledger.";
     case "no_key":
     case "no_challenge":
       return "The model is not connected here, so this is a keyword match over the ledger.";

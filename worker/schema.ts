@@ -30,8 +30,9 @@ const text = (description: string): JsonSchema => ({ type: "string", description
 const list = (maxItems: number, items: JsonSchema, description: string): JsonSchema => ({ type: "array", maxItems, items, description });
 
 const ids = (): JsonSchema => ({ type: "string", enum: LEDGER.map((p) => p.id) });
-const quote = (): JsonSchema =>
-  text(`A passage copied exactly from the entry's summary, detail or note, ${LIMITS.quoteMin} to ${LIMITS.quoteMax} characters.`);
+/** A brief quotes an entry's summary only; an answer about one entry may quote its summary, detail or note. */
+const quote = (from: string): JsonSchema =>
+  text(`A passage copied exactly from the entry's ${from}, ${LIMITS.quoteMin} to ${LIMITS.quoteMax} characters.`);
 
 const onTopic: JsonSchema = {
   type: "boolean",
@@ -48,7 +49,7 @@ export function briefFormat(): AnswerFormat {
       reader: text(`Who the brief is for, in a few words. At most ${LIMITS.readerChars} characters.`),
       evidence: list(
         LIMITS.maxEvidence,
-        object({ id: ids(), quotes: list(LIMITS.maxQuotes, quote(), "The passages that matter to this reader.") }),
+        object({ id: ids(), quotes: list(LIMITS.maxQuotes, quote("summary"), "The passages of its summary that matter to this reader.") }),
         "The ledger entries that answer this reader, most relevant first."
       ),
       headline: text(`One or two sentences in the first person. At most ${LIMITS.headlineChars} characters.`),
@@ -84,7 +85,7 @@ export function projectFormat(projectId: string, toolset: Toolset | undefined): 
       name: toolset ? `project_answer_${projectId.replace(/[^a-zA-Z0-9_-]/g, "_")}`.slice(0, 64) : "project_answer",
       schema: object({
         onTopic,
-        quotes: list(LIMITS.maxQuotes, quote(), "Passages from this entry that answer the question."),
+        quotes: list(LIMITS.maxQuotes, quote("summary, detail or note"), "Passages from this entry that answer the question."),
         ...(toolset ? { call: callSchema(toolset) } : {}),
         answer: text(`In the first person, grounded in this entry. At most ${LIMITS.answerChars} characters.`),
         related: list(MAX_RELATED, ids(), "Other entries worth opening for this question."),
