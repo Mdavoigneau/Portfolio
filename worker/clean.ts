@@ -3,7 +3,7 @@ import { validEvidence, validQuotes } from "../src/lib/brief";
 import { getProject } from "../src/lib/projects";
 import { TOOLSETS } from "../src/lib/toolsets";
 import { isRecord } from "./http";
-import { MAX_ARG_CHARS, MAX_FOLLOWUPS, MAX_GAPS, MAX_RELATED } from "./prompt";
+import { MAX_ARG_CHARS, MAX_FOLLOWUPS, MAX_RELATED } from "./prompt";
 import { EM_DASH, INVISIBLE } from "./text";
 
 /**
@@ -86,13 +86,12 @@ export function cleanBrief(raw: unknown): BriefAnswer | null {
   if (!isRecord(raw)) return null;
   const { onTopic, reader, headline } = raw;
   const evidence = evidenceOf(raw.evidence);
-  const gaps = strings(raw.gaps);
   const followups = strings(raw.followups);
-  if (typeof onTopic !== "boolean" || typeof reader !== "string" || typeof headline !== "string" || !evidence || !gaps || !followups) return null;
+  if (typeof onTopic !== "boolean" || typeof reader !== "string" || typeof headline !== "string" || !evidence || !followups) return null;
 
   const head = plain(headline, LIMITS.headlineChars);
   if (head === "") return null;
-  if (!onTopic) return { kind: "brief", onTopic: false, reader: "", headline: head, evidence: [], gaps: [], followups: [] };
+  if (!onTopic) return { kind: "brief", onTopic: false, reader: "", headline: head, evidence: [], followups: [] };
 
   return {
     kind: "brief",
@@ -100,7 +99,6 @@ export function cleanBrief(raw: unknown): BriefAnswer | null {
     reader: plain(reader, LIMITS.readerChars),
     headline: head,
     evidence: validEvidence(evidence),
-    gaps: lines(gaps, LIMITS.gapChars, MAX_GAPS),
     followups: lines(followups, LIMITS.followupChars, MAX_FOLLOWUPS),
   };
 }

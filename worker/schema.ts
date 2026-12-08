@@ -1,7 +1,7 @@
 import { LIMITS } from "../src/lib/agent-contract";
 import { LEDGER } from "../src/lib/projects";
 import type { Toolset } from "../src/lib/toolsets";
-import { MAX_ARG_CHARS, MAX_FOLLOWUPS, MAX_GAPS, MAX_RELATED } from "./prompt";
+import { MAX_ARG_CHARS, MAX_FOLLOWUPS, MAX_RELATED } from "./prompt";
 
 /**
  * The answer shapes, as strict JSON Schema for the provider's Structured Outputs. Strict
@@ -51,7 +51,6 @@ export function briefFormat(): AnswerFormat {
         object({ id: ids(), quotes: list(LIMITS.maxQuotes, quote(), "The passages that matter to this reader.") }),
         "The ledger entries that answer this reader, most relevant first."
       ),
-      gaps: list(MAX_GAPS, text(`At most ${LIMITS.gapChars} characters.`), "Things the reader explicitly asked for that the ledger does not show. Empty otherwise."),
       headline: text(`One or two sentences in the first person. At most ${LIMITS.headlineChars} characters.`),
       followups: list(MAX_FOLLOWUPS, text(`At most ${LIMITS.followupChars} characters.`), "Short questions this reader would ask next."),
     }),

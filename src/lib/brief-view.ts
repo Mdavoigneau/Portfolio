@@ -28,7 +28,6 @@ export interface BriefView {
   reader: string;
   headline: string;
   evidence: EvidenceView[];
-  gaps: string[];
   followups: string[];
   /** entries in the ledger, for "drawn from 3 of 25" */
   total: number;
@@ -74,7 +73,6 @@ export function buildBriefView(a: BriefAnswer): BriefView {
     reader: clip(a.reader, LIMITS.readerChars),
     headline: clip(a.headline, LIMITS.headlineChars),
     evidence: a.onTopic ? evidence : [],
-    gaps: a.onTopic ? a.gaps.slice(0, LIMITS.maxGaps).map((g) => clip(g, LIMITS.gapChars)) : [],
     followups: a.onTopic ? a.followups.slice(0, LIMITS.maxFollowups).map((f) => clip(f, LIMITS.followupChars)) : [],
     total: LEDGER.length,
   };

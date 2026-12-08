@@ -25,8 +25,8 @@ export interface Metric {
   label: string;
 }
 
-/** Systems at the firm that are live, not just built. */
-export const FIRM_IN_PRODUCTION = FIRM_SYSTEMS.filter((p) => p.status === "prod").length;
+/** Systems at the firm that went live, not just built: live now, or live in an earlier version. */
+export const FIRM_IN_PRODUCTION = FIRM_SYSTEMS.filter((p) => p.status === "prod" || p.wentLive).length;
 
 /** Headline numbers, computed from the ledger so they can't drift from it. */
 export const METRICS: Metric[] = [

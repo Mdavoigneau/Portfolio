@@ -13,6 +13,34 @@ export interface DemoInfo {
 }
 
 export const DEMO_INFO: Record<string, DemoInfo> = {
+  "invoice-payments": {
+    caption:
+      "Pay a batch on an invented group: tick what the sites approved, ask a manager, stamp the run and mark it paid. Each click shows the JSON the one write flow receives.",
+  },
+  "invoice-filer": {
+    caption:
+      "Run one night's 2 am check on an invented inbox, then edit a resent copy or let the files arrive a day later, once October has closed, and run it again.",
+  },
+  "feedlot-margins": {
+    caption:
+      "Convert a period on invented consignments: switch between kill dates and move dates to see which sales change files, then convert April, which the month-end allocation has not reached. The folder shows what each run writes, replaces and warns about.",
+  },
+  "ag-news-digest": {
+    caption:
+      "Run one weekday morning's digest on an invented feed, then change the story limit or the triage factor, make a model call fail, or switch to a quiet day. The step counts, the token bill and the email follow every change.",
+  },
+  "docket-reader": {
+    caption:
+      "Fix the amber cells on invented harvest dockets, each with the production checks' own reason, then Confirm to write the row into the farm's Hectare Log. Confirm one twice, or write one without a Confirm, to see it refused.",
+  },
+  "fuel-map": {
+    caption:
+      "Pick a start and a destination on an invented region: the stops within 15 km of the route are ranked by pump price plus the cost of the detour. Drag the fill size or the driver's hourly cost to find where the cheapest pump, 9 km off the route, starts to beat a closer stop.",
+  },
+  "pasture-biomass": {
+    caption:
+      "Scrub a season of satellite passes over an invented station, watch the signal weaken under cloud, then budget a paddock's feed.",
+  },
   "team-planner": {
     caption:
       "A working miniature of the planner: three days, hot desks and resources, every change (typed form or plain English) validated through the same action schema before it can touch state.",
@@ -31,7 +59,7 @@ export const DEMO_INFO: Record<string, DemoInfo> = {
   },
   "compliance-reviewer": {
     caption:
-      "Submit an invented promo and watch the production phases run: extract, AI review with cited findings, then the human approval chain that always has the last word.",
+      "Take an invented launch email and social tile through review: pre-check them in Claude, hand them over, then decide as Design and Compliance until the last approval locks the files. Claude reads, checks and proposes; only your click approves, sends back or hands over.",
   },
   "asx-scanner": {
     caption:

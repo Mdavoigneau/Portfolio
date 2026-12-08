@@ -10,12 +10,19 @@ const COMPONENTS: Record<string, LazyExoticComponent<ComponentType>> = {
   "refurb-price": lazy(() => import("./flipfinder")),
   "mp-email": lazy(() => import("./EmailPipelineDemo")),
   "smsf-agent": lazy(() => import("./SmsfAgentDemo")),
-  "compliance-reviewer": lazy(() => import("./ComplianceReviewerDemo")),
+  "compliance-reviewer": lazy(() => import("./compliance-register")),
   "asx-scanner": lazy(() => import("./asx-scanner")),
   "smsf-intake": lazy(() => import("./smsf-intake")),
   "trend-following": lazy(() => import("./trend-following")),
   "irep-claim": lazy(() => import("./irep-terminal")),
   "unit-trust": lazy(() => import("./unit-trust")),
+  "invoice-payments": lazy(() => import("./invoice-payments")),
+  "invoice-filer": lazy(() => import("./invoice-filer")),
+  "feedlot-margins": lazy(() => import("./feedlot-margins")),
+  "ag-news-digest": lazy(() => import("./news-digest")),
+  "docket-reader": lazy(() => import("./docket-reader")),
+  "fuel-map": lazy(() => import("./fuel-map")),
+  "pasture-biomass": lazy(() => import("./pasture-biomass")),
 };
 
 export interface DemoEntry extends DemoInfo {

@@ -66,19 +66,6 @@ function Evidence({ e, first }: { e: EvidenceView; first: number }) {
   );
 }
 
-/** "n8n. Everything here was built by hand." highlights only what is missing. */
-function Gap({ text }: { text: string }) {
-  const cut = text.indexOf(". ");
-  const missing = cut > 0 ? text.slice(0, cut) : text.replace(/\.$/, "");
-  const rest = cut > 0 ? text.slice(cut) : ".";
-  return (
-    <p className="prose-brief">
-      Not in the ledger: <mark className="hl hl-gap">{missing}</mark>
-      {rest}
-    </p>
-  );
-}
-
 export default function BriefSheet({ initial, lead, numbers }: Props) {
   const s = useBrief();
   const general = s.view === null;
@@ -145,17 +132,6 @@ export default function BriefSheet({ initial, lead, numbers }: Props) {
             {view.evidence.map((e, k) => (
               <Evidence key={e.id} e={e} first={firsts[k] ?? 0} />
             ))}
-          </div>
-        ) : null}
-
-        {view.gaps.length > 0 ? (
-          <div className="mt-6 max-w-[40rem]">
-            <h2 className="font-sans text-base font-semibold tracking-normal">What's missing</h2>
-            <div className="mt-1.5 space-y-2">
-              {view.gaps.map((g) => (
-                <Gap key={g} text={g} />
-              ))}
-            </div>
           </div>
         ) : null}
 

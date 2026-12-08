@@ -3,7 +3,7 @@ import type { GetStaticPaths } from "astro";
 import Desk from "@/layouts/Desk.astro";
 import ProjectAsk, { type Starter } from "@/components/ask/ProjectAsk";
 import Miniature from "@/components/Miniature";
-import { LANES, LEDGER, PROVENANCE_LABEL, STATUS_LABEL, formatProjectMonth, type DatedProject } from "@/lib/projects";
+import { DATE_VERB, LANES, LEDGER, PROVENANCE_LABEL, STATUS_LABEL, formatProjectMonth, type DatedProject } from "@/lib/projects";
 import { DEMO_INFO, DEMO_PAGES } from "@/lib/demos";
 import { TOOLSETS } from "@/lib/toolsets";
 import { SITE, TURNSTILE_SITE_KEY } from "@/lib/site";
@@ -49,6 +49,7 @@ const jsonLd = {
       dateCreated: p.date,
       creativeWorkStatus: status,
       keywords: [...p.stack, ...(p.tags ?? [])].join(", "),
+      ...(p.website ? { sameAs: p.website.href } : {}),
       creator: { "@type": "Person", "@id": `${SITE.url}/#me`, name: SITE.name, url: `${SITE.url}/` },
     },
     {
@@ -85,11 +86,18 @@ const jsonLd = {
     <p class="flex flex-wrap gap-x-7 gap-y-1 text-sm text-ink-2">
       <span class="font-semibold text-ink">{p.context.replaceAll(" · ", ", ")}</span>
       <span>{status}</span>
-      <span>Shipped {formatProjectMonth(p.date)}</span>
+      <span>{DATE_VERB[p.status]} {formatProjectMonth(p.date)}</span>
       <a href={`/work/${p.id}.md`} class="font-medium text-ink-2 underline decoration-line-strong underline-offset-4 lg:ml-auto">This page as Markdown</a>
     </p>
     <h1 class="mt-5 max-w-[53rem] text-[2rem] leading-[1.12] sm:text-[2.5rem]">{p.title}</h1>
     <p class="prose-brief mt-5 max-w-[40rem] text-[1.25rem] text-ink-2" data-quotable>{p.summary}</p>
+    {
+      p.website && (
+        <p class="mt-5">
+          <a class="btn no-underline" href={p.website.href} rel="noopener">{p.website.label}</a>
+        </p>
+      )
+    }
 
     <section id="proof" class="cite mt-8 max-w-[40rem]">
       <h2 class="sr-only">Evidence</h2>

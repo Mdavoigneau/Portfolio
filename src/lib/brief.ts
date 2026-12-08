@@ -127,7 +127,6 @@ export const DEFAULT_BRIEF: BriefAnswer = {
   reader: "",
   headline: HEADLINE,
   evidence: FEATURED.slice(0, LIMITS.maxEvidence).map((p) => ({ id: p.id, quotes: GENERAL_QUOTES[p.id] ?? [] })),
-  gaps: [],
   followups: [],
 };
 
@@ -163,7 +162,6 @@ export const PRESETS: Preset[] = [
           quotes: ["The model proposes, a human always approves", "with citations"],
         },
       ],
-      gaps: ["n8n or other low-code automation. Everything here was built by hand, in code."],
       followups: [],
     },
   },
@@ -194,7 +192,6 @@ export const PRESETS: Preset[] = [
           quotes: ["a single typed questions config", "AES-256-GCM-encrypted PII"],
         },
       ],
-      gaps: [],
       followups: [],
     },
   },
@@ -225,7 +222,6 @@ export const PRESETS: Preset[] = [
           quotes: ["RAG over 2,300+ historic reply pairs", "runs on Cloud Functions polled every minute"],
         },
       ],
-      gaps: ["n8n or other low-code automation. Everything here was built by hand, in code."],
       followups: [],
     },
   },

@@ -22,9 +22,7 @@ export const LIMITS = {
   readerChars: 120,
   headlineChars: 240,
   answerChars: 600,
-  gapChars: 140,
   followupChars: 110,
-  maxGaps: 4,
   maxFollowups: 3,
   maxRelated: 3,
   /** one argument of a tool call */
@@ -53,8 +51,6 @@ export interface BriefAnswer {
   /** one or two sentences in the first person */
   headline: string;
   evidence: Evidence[];
-  /** things the reader asked for that the ledger does not show */
-  gaps: string[];
   followups: string[];
 }
 

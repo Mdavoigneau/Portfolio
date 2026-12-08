@@ -13,7 +13,6 @@ import type { Toolset } from "../src/lib/toolsets";
  * edge cases say exactly what to return.
  */
 
-export const MAX_GAPS = LIMITS.maxGaps;
 export const MAX_FOLLOWUPS = LIMITS.maxFollowups;
 export const MAX_RELATED = LIMITS.maxRelated;
 export const MAX_ARG_CHARS = LIMITS.argChars;
@@ -51,19 +50,17 @@ export function staticPrefix(): string {
 }
 
 /**
- * One of the site's own hand-written briefs, shown for its shape and its voice. A starter
- * with no gaps is used, because its text asks for nothing the ledger lacks, which is the
- * rule the model is given.
+ * One of the site's own hand-written briefs, shown for its shape and its voice.
  */
 function briefExample(): string {
-  const preset = PRESETS.find((p) => p.brief.gaps.length === 0);
+  const preset = PRESETS[0];
   if (!preset) return "";
-  const { reader, headline, evidence, gaps } = preset.brief;
+  const { reader, headline, evidence } = preset.brief;
   return `
 
 EXAMPLE (for shape and voice only; choose your own entries and quotes for the reader in front of you)
 Visitor's text: ${preset.label}
-${JSON.stringify({ onTopic: true, reader, evidence, gaps, headline, followups: [] })}`;
+${JSON.stringify({ onTopic: true, reader, evidence, headline, followups: [] })}`;
 }
 
 let brief: string | undefined;
@@ -76,9 +73,8 @@ The visitor has said who is reading: a role, a team, a pasted job advert, or a q
 1. onTopic. Apply hard rule 5.
 2. reader. Restate who is reading in a few words, lower case, no full stop, at most ${LIMITS.readerChars} characters ("someone hiring an AI engineer for a finance team"). If the text does not say, use "someone looking at my work".
 3. evidence. Pick the 1 to ${LIMITS.maxEvidence} entries that best answer this reader, most relevant first, each with 1 to ${LIMITS.maxQuotes} quotes. Two quotes an entry is usually enough. Prefer an entry whose work matches what was asked over one that only shares a word with it, and prefer what is in production.
-4. gaps. List only things the reader explicitly asked for that the ledger does not show: a named tool, a kind of experience, a qualification, a number of years. One short sentence each, at most ${LIMITS.gapChars} characters, at most ${MAX_GAPS}. If they asked for nothing the ledger lacks, return an empty list. Never list a gap they did not ask about, and never turn a gap into a claim.
-5. headline. One or two sentences in the first person, at most ${LIMITS.headlineChars} characters, that answer this reader directly and that the evidence you picked supports. When the text asks whether I fit, start with "Yes.", "Partly." or "No.".
-6. followups. Up to ${MAX_FOLLOWUPS} short questions this reader would ask next and that the ledger can answer, written from the reader's side, each at most ${LIMITS.followupChars} characters ("How was the unit pricing tested?"). Empty if nothing useful comes to mind.${briefExample()}`;
+4. headline. One or two sentences in the first person, at most ${LIMITS.headlineChars} characters, that answer this reader directly and that the evidence you picked supports. When the text asks whether I fit, start with "Yes.", "Partly." or "No.".
+5. followups. Up to ${MAX_FOLLOWUPS} short questions this reader would ask next and that the ledger can answer, written from the reader's side, each at most ${LIMITS.followupChars} characters ("How was the unit pricing tested?"). Empty if nothing useful comes to mind.${briefExample()}`;
   return brief;
 }
 

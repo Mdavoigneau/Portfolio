@@ -103,7 +103,6 @@ export function offlineBrief(text: string): BriefAnswer {
       reader: "",
       headline: "I couldn't match that to anything in the ledger by keyword. The general brief is below, and every system has its own page.",
       evidence: [],
-      gaps: [],
       followups: [],
     };
   }
@@ -113,7 +112,6 @@ export function offlineBrief(text: string): BriefAnswer {
     reader: "",
     headline: "These are the closest entries in the ledger for that, matched by keyword.",
     evidence: ranked.map(({ p }) => ({ id: p.id, quotes: quotesFor(p, ts, 2) })),
-    gaps: [],
     followups: [],
   };
 }

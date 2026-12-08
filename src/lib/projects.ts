@@ -1,9 +1,9 @@
 /**
  * The project ledger.
  *
- * Every system, built end-to-end and genericised. The employer is "a financial
- * institution", never named; no client identifiers, holdings or credentials
- * appear anywhere. Each impact figure carries its provenance so a reader knows
+ * Every system, built end-to-end and genericised. The employers are "a financial
+ * institution" and "an agricultural group", never named; no client identifiers,
+ * holdings or credentials appear anywhere. Each impact figure carries its provenance so a reader knows
  * whether the number was reported by the team using the tool or estimated by me.
  */
 
@@ -34,6 +34,10 @@ export interface Project {
   tags?: string[];
   /** "program" marks work that isn't a system (a rollout), so system counts skip it */
   kind?: "program";
+  /** its own public website, linked from its page */
+  website?: { href: string; label: string };
+  /** an earlier version ran in production, so it counts as put into production whatever its status now */
+  wentLive?: true;
 }
 
 export const PROVENANCE_LABEL: Record<Provenance, string> = {
@@ -41,6 +45,13 @@ export const PROVENANCE_LABEL: Record<Provenance, string> = {
   self: "My own estimate",
   fact: "Measured",
   qual: "Qualitative",
+};
+
+/** The verb before an entry's month: when it shipped, when it was built, or when work began. */
+export const DATE_VERB: Record<Status, string> = {
+  prod: "Shipped",
+  ready: "Built",
+  dev: "Started",
 };
 
 export const STATUS_LABEL: Record<Status, string> = {
@@ -175,19 +186,25 @@ export const PROJECTS: Project[] = [
   },
   {
     id: "compliance-reviewer",
-    title: "AI marketing-compliance reviewer",
+    title: "Marketing-compliance register and Claude connector",
     context: "A financial institution · Compliance",
-    status: "prod",
+    status: "ready",
+    // the first version, a server-side AI review, ran in production from June 2026
+    wentLive: true,
     featured: true,
     summary:
-      "Marketing material goes in; an ASIC-aware first-pass review comes back, routed through a team approval chain.",
+      "Marketing material goes into a register and moves team by team to a final Compliance sign-off, and staff can check it in their own Claude against an ASIC-based rulebook that Compliance owns.",
     detail:
-      "The model proposes, a human always approves. Replaced a manual email chain with a tracked, audited workflow and an AI first-pass that flags Minor / Critical issues with citations before a reviewer sees it.",
+      "The model proposes, a human always approves: Claude reads the files and saves numbered Minor / Critical findings with citations, but only a person's click approves, sends back or hands over. Replaced a manual email chain with versioned submissions, an append-only history that builds the status sheet, and per-team deadlines and reminders. Each submission has its own review order of up to six teams, always ending with Compliance. On the production server since November 2026, in a test setup until it goes live.",
     note:
-      "Streaming NDJSON progress (upload → extract → review → notify) drives a live, phased progress UI. Extraction spans PDF / DOCX / HTML / image (vision OCR), and the extracted text is shown back for human verification before any approval. The legislation library is held in an ephemeral prompt cache to cut the cost of repeated reviews.",
-    stack: ["Next.js", "TypeScript (strict)", "Claude API", "SES"],
-    metrics: [{ label: "~40 hrs/mo", provenance: "self" }],
-    tags: ["AI UX · human-in-the-loop", "Regulatory workflow"],
+      "An MCP server inside the Next.js app, with its own OAuth 2.1 server, gives each person's Claude 12 tools that act as them and draws the register and a submission as MCP Apps cards. Decisions, hand-overs and uploads go through tools only the cards can call, never the model, so material under review cannot talk Claude into approving it. One workflow module owns every state change: files frozen at hand-over, no sign-off by whoever supplied a version, each new version reviewed again from the first team, and SQLite triggers that keep the history, findings and rulebook versions append-only. It began as a server-side review of extracted text, which could not judge layout or prominence; the rebuild hands Claude the files themselves, as images, rendered PDF pages, Office text or HTML source.",
+    stack: ["Next.js", "TypeScript (strict)", "SQLite", "MCP and MCP Apps", "OAuth 2.1", "WebAuthn passkeys", "SES"],
+    metrics: [
+      { label: "Approvals only a person can make", provenance: "qual" },
+      { label: "133 tests", provenance: "fact" },
+      { label: "~40 hrs/mo", provenance: "self" },
+    ],
+    tags: ["MCP tools and apps", "Human-in-the-loop by design"],
   },
   {
     id: "team-planner",
@@ -372,6 +389,143 @@ export const PROJECTS: Project[] = [
     tags: ["Security awareness", "Privacy by design"],
   },
 
+  // ── An agricultural group ────────────────────────────────────────────────────
+  {
+    id: "invoice-payments",
+    title: "Invoice payments app",
+    context: "An agricultural group · Accounts",
+    status: "prod",
+    featured: false,
+    summary:
+      "A Power Apps app that takes invoices the sites have approved into a payment batch, stamps the payment run and marks them paid, across 17 business units.",
+    detail:
+      "The accounts team works the whole payment cycle in one place: the invoices a site has approved, an optional manager approval answered in Outlook or Teams, the batch and its run reference, then paid or rejected. The invoice file never moves. The app changes five columns on it, through one write flow that runs as the person who clicked, so every change stays attributed to them. Live since September 2026 and on all 17 business units since October, each on its own SharePoint site. There is no AI in it.",
+    note:
+      "The speed came from traces, not guesses. Power Apps Monitor showed that the number of sites was not the cost, since their 70 requests ran in parallel, and that one query, head office's paid history, was 94% of the start, so it now waits until the Paid tab is first opened. Measured on the same traces, the start went from 3.45 s to about 0.8 s, requests from 70 to 14 and the payload from 18.9 MB to 5 MB. Approval state lives as bracket tags in an existing comment column that the app and two flows share, so 17 libraries needed no schema change, and one parameterised write flow replaced about 65 per-site Patch blocks. SharePoint's 2,000-row and 5,000-item limits are handled by splitting queries and, on a library of some 37,000 files, by a six-month window. The Power Fx is generated from one source, and every export from Studio is diffed against it.",
+    stack: ["Power Apps (Power Fx)", "Power Automate", "SharePoint Online", "Approvals in Outlook and Teams", "Python"],
+    metrics: [
+      { label: "Live on 17 business units", provenance: "fact" },
+      { label: "Start 3.45 s to 0.8 s", provenance: "fact" },
+      { label: "Requests 70 to 14", provenance: "fact" },
+    ],
+    tags: ["Power Platform", "Performance from traces"],
+  },
+  {
+    id: "invoice-filer",
+    title: "Invoice filer and field PO app",
+    context: "An agricultural group · Accounts",
+    status: "dev",
+    featured: false,
+    summary:
+      "Every night it reads each PDF sent to the accounts mailbox, sets aside copies and non-invoices, and files an invoice to its site's month folder when its purchase order proves where it belongs.",
+    detail:
+      "Azure Document Intelligence reads each invoice; the rules decide. An invoice files itself only when its PO number sits in a PO book confirmed for a site. Anything else waits for the accounts team with its reason (no PO, a guessed site, a shared book, paper or digital), and a suggested site is only ever a suggestion. It has read the live mail every night since October 2026 in shadow mode: while testing, nothing moves, and the app shows where each invoice would have landed. Alongside it, a phone app lets field staff raise numbered purchase orders offline, live in pilot since October.",
+    note:
+      "Copies are the hard part. A study of one month's mail, 819 PDFs, found 96 copies: 87 with identical text and 9 resent under the same supplier and number. So each file gets two fingerprints, a hash of its letters and digits and its supplier with a normalised invoice number. A resent copy replaces an earlier one that is still waiting, but once the first has gone through it takes its place only when the PO, the total or the date changed. A statement is set aside when that night's invoices from the same supplier add up to its total within half a cent. All of it runs in a stateless Office Script fed the newest 5,000 rows, with 103 unit tests against Excel mocks, and the supplier matcher scored 272 of 287 right on sample invoices, with 14 left blank and one wrong. Offline PO numbering never hands out the same number on two phones, checked over 10,000 simulated runs.",
+    stack: ["Power Apps", "Power Automate", "Azure AI Document Intelligence", "Office Scripts (TypeScript)", "SharePoint", "Deno"],
+    metrics: [
+      { label: "Supplier right on 272 of 287", provenance: "fact" },
+      { label: "103 rule tests", provenance: "fact" },
+    ],
+    tags: ["Document AI", "Duplicate detection"],
+  },
+  {
+    id: "feedlot-margins",
+    title: "Feedlot gross-margin converter",
+    context: "An agricultural group · Feedlot",
+    status: "prod",
+    featured: false,
+    summary:
+      "Reads the feedlot's management database for a closed period and writes the gross-margin file the livestock-sales report runs on, replacing a hand-built chain of PDF, spreadsheet and workbook.",
+    detail:
+      "The feedlot's commercial management package holds every cattle movement since 2019, and its month-end allocation spreads cattle, feed and yardage cost across the head. The converter reads it read-only for a chosen window (last month, last quarter, the financial year or a custom range) and writes one CSV row per sale line: the 34 columns of the vendor's gross-margin report plus a cattle class, ready for Power BI. Each run ends in a green, amber or red status line, the details behind it and a separate file of anomalies. In use on the feedlot's reporting PC since November 2026, run on demand.",
+    note:
+      "It reproduces a vendor's printed report from an Access database, developed on a Mac with neither Windows nor Access, and the Windows output came out byte-identical to the Mac replay. All arithmetic stays out of the database engine, which fails on a divide by zero, and a quarter of the reference month's rows had no carcase weight. The column arithmetic reproduces the report's own export for that month cell for cell, 3,740 of 3,740 including every blank. When the feedlot manager's 24-page annotated review left rows unmatched, I traced them to two report bases and rebuilt the selection on the report's real rule: a sale counts on its kill date, deads and transfers on their move date, and over nine months the two bases now bridge to the cent. The guards are for output that is wrong but still adds up: a month with unallocated moves stops the run unless it is marked provisional, a month edited after the fact is graded changed rather than failed, and there is one file per period, so the report can never count a month twice. One variance against the printed totals, in cattle cost, is still open.",
+    stack: ["PowerShell", "ODBC (Access, read-only)", "Python", "Tkinter", "PyInstaller", "Power BI"],
+    metrics: [
+      { label: "3,740 of 3,740 cells reproduced", provenance: "fact" },
+      { label: "Two date bases bridge to the cent", provenance: "fact" },
+    ],
+    tags: ["Data lineage", "Reconciliation"],
+  },
+  {
+    id: "ag-news-digest",
+    title: "Agriculture news digest",
+    context: "An agricultural group · Market news",
+    status: "dev",
+    featured: false,
+    summary:
+      "A weekday email of the Australian agriculture news that matters, triaged, summarised and ranked by a model, with a markets table alongside.",
+    detail:
+      "It reads 23 feeds from trade press, industry bodies and general news, keeps the last 24 hours, and lets a model triage the stories, summarise each in 20 to 30 words and rank the top 12, Australian stories first. A policy section flags only government decisions that change rules or money, and a markets table carries cattle, cotton, fuel and the Australian dollar with a 14-day trend. A pilot: it runs every weekday morning as a scheduled cloud routine and sends to one test inbox, and the move to the group's own Azure is waiting on a subscription.",
+    note:
+      "Spending is shaped by design. Triaging a story costs about 55 tokens against about 1,270 to summarise one, so a cheap first pass keeps one and a half times the stories needed, keeps a story when unsure, and keeps everything if the call fails. One measured run took 68 stories down to 18 and published 12, in 18 model calls and about 26,000 tokens. It is built to run unattended from a fresh clone: the exit code is the contract, silence means failure, and each feed, price board or chart can fail on its own without stopping the email. It keeps its price history with no server, on a git branch written with low-level git commands, and only after the email has been accepted for delivery.",
+    stack: ["Python", "OpenAI API", "feedparser", "trafilatura", "Resend", "Claude Code routines"],
+    metrics: [
+      { label: "68 stories to 12", provenance: "fact" },
+      { label: "About 26k tokens a run", provenance: "fact" },
+    ],
+    tags: ["LLM cost control", "Unattended jobs"],
+  },
+
+  {
+    id: "docket-reader",
+    title: "Harvest docket reader",
+    context: "An agricultural group · Harvest",
+    status: "dev",
+    featured: false,
+    summary:
+      "Reads photos of handwritten harvest dockets and checks them against each farm's own log, so the office checks a few amber cells instead of typing every docket.",
+    detail:
+      "A harvest docket records a harvester's day: the machine, paddock and operator, and its rotor, engine and area meters. A photo dropped into a farm's folder is read in the cloud, its names are matched to that farm's lists, and its numbers are checked against the farm's Excel hectare log. The person who keeps the logs fixes only the cells marked amber, with the photo beside them, and only their Confirm writes a row. In pilot use since 10 November 2026, the start of harvest. It reads better than the local model it replaced, but on the newest docket books it still asks about four cells a docket against the office's bar of one or two, so it is not done.",
+    note:
+      "The farm's own log is the second reader. A rotor or area start must equal that machine's last finish in the log, finish minus start must match the total, rotor hours cannot exceed engine hours, a date within 14 days of the last docket fixes the year, and an unreadable machine number is worked out from its meter reading. Each rule is trusted only as far as it was measured to hold on 133 real dockets. Fields are placed by the printed labels on the page itself, with no training, which survived a new docket book and folded scans. On the 20 sheets the old engine read worst, cell accuracy rose from 71.7% to 92.3%, and errors that slipped through unflagged fell from 38 to 3. The first engine was a local vision model packaged for an office PC: Qwen3-VL-4B reached 78.65% on 3,345 hand-labelled cells, chosen over a model that scored slightly higher because that one's licence was non-commercial, and retired because a cloud flow cannot call a PC. About 2,500 lines of Office Script are tested against the Python version's outputs.",
+    stack: ["Azure AI Document Intelligence", "Power Automate", "Office Scripts (TypeScript)", "Power Apps", "Python", "Qwen3-VL (first engine)"],
+    metrics: [
+      { label: "Unflagged errors 38 to 3", provenance: "fact" },
+      { label: "95.4% on 57 unseen sheets", provenance: "fact" },
+    ],
+    tags: ["Document AI", "Human-in-the-loop"],
+  },
+  {
+    id: "fuel-map",
+    title: "Diesel price map for truck drivers",
+    context: "An agricultural group · Freight",
+    status: "prod",
+    featured: false,
+    summary:
+      "A phone map for the group's truck drivers that ranks the diesel stops along a route by what they really cost: the price after the group's discount, plus the detour.",
+    detail:
+      "Every contract and fuel-card diesel station is on the map with today's price after the group's discount, next to the driver's own position. Given a destination, it ranks the stops within 15 km of the route by price plus the cost of getting there, and hands off to Google Maps, Apple Maps or Waze. The office uploads the suppliers' weekly price files through a link sent by email, and fuel-card prices refresh every 15 minutes from public price feeds. On the group's own Cloudflare account since November 2026.",
+    note:
+      "The ranking is one number per stop: the pump price plus the detour, costed as the fuel burnt getting there and back and the driver's time, spread over an 800-litre fill. Keeping about 1,250 fuel-card sites priced every 15 minutes inside the free plan's CPU budget meant skipping unchanged downloads by ETag and checksum, one big download a run, and a fallback per state when a source goes stale; the NSW API turned out to reject Cloudflare's shared addresses, so its public feed does the work. The security is built for an office that is not technical: a password of four words and a number that changes itself every Monday, only once the email carrying it has gone out; upload links that allow three opens and log who opened them; and checks that refuse a file dated too far ahead, implausible prices or duplicate sites, and ask before an older file replaces a newer one.",
+    stack: ["Cloudflare Workers", "Durable Objects", "KV", "TypeScript", "MapLibre GL", "Resend"],
+    metrics: [
+      { label: "~1,250 sites priced every 15 min", provenance: "fact" },
+      { label: "Requests under 15 ms of CPU", provenance: "fact" },
+    ],
+    tags: ["Edge computing", "Routing maths"],
+  },
+  {
+    id: "pasture-biomass",
+    title: "Pasture biomass from satellite",
+    context: "An agricultural group · Grazing",
+    status: "dev",
+    featured: false,
+    summary:
+      "Turns open satellite imagery into kilograms of dry pasture per hectare for every paddock, on a timeline map, with a forage budget that gives grazing days and carrying capacity.",
+    detail:
+      "Each clear Sentinel-2 pass becomes a ground-cover split, bare, green and dead, then an estimate of dry matter per hectare for each paddock, shown on a map with a date timeline for station managers setting stocking rates. A forage budget turns the estimate into grazing days and carrying capacity for a herd. Built from public sources: open satellite data, an open fractional-cover model, and public rainfall and fire records. A prototype: the biomass figures are an uncalibrated stand-in until field samples are taken, and the forage budget is the verified part.",
+    note:
+      "The fractional-cover network, published as Keras weights, runs in plain numpy, with each Sentinel-2 band first adjusted to its Landsat equivalent. Cloud gaps are handled in the open rather than hidden: likely cloud is masked, a cell counts only when all 16 of its sub-pixels are clear, a pass counts for a paddock only when at least a tenth of it was seen, and every estimate carries a signal label, good, low or poor. Between passes, a line fitted with fading weights carries the estimate, held within the range actually observed. One cattle station of 35 paddocks and 21 clear passes ran in about seven minutes at 80 m. The forage budget reproduces JavaScript's toFixed rounding with exact decimals, and matched the reference calculator to the last digit on all 91 paddocks of another station, totals included.",
+    stack: ["Python", "numpy", "rasterio", "Sentinel-2 (Digital Earth Australia)", "PyTorch", "Leaflet"],
+    metrics: [
+      { label: "91 of 91 paddocks matched", provenance: "fact" },
+      { label: "Biomass not yet calibrated", provenance: "qual" },
+    ],
+    tags: ["Remote sensing", "Honest uncertainty"],
+  },
+
   // ── Personal project · a state MP's office ─────────────────────────────────────
   {
     id: "mp-email",
@@ -448,6 +602,48 @@ export const PROJECTS: Project[] = [
     tags: ["Data at scale", "Diagnostics"],
   },
 
+  // ── Personal · iPhone apps ───────────────────────────────────────────────
+  {
+    id: "unreeled",
+    title: "Unreeled: Instagram without Reels",
+    context: "Personal · iPhone app",
+    status: "dev",
+    featured: false,
+    website: { href: "https://unreeled.app", label: "Visit unreeled.app" },
+    summary:
+      "An iPhone app for Instagram that shows the people you follow and nothing else: no Reels, no Explore, no suggestions, no ads.",
+    detail:
+      "Their posts newest first, their stories, your messages and your activity, in a native SwiftUI app. It talks to Instagram the way instagram.com does, from the phone, with the session kept in WebKit on the device. Reels are left out at every level: the app asks for the website's following feed, drops ads from each page and reels unless you switch them back on, and has no Reels or Explore screen at all; the few web screens it shows get a filter that hides the Reels tab and redirects Reels and Explore away. Free software under GPL-3.0, with its own site and privacy policy, in internal TestFlight testing.",
+    note:
+      "The website's queries are addressed by IDs that Instagram changes, and an app that ships them in its binary breaks until its next release. Unreeled downloads the current list from its own site instead, with GitHub as a fallback, and accepts a list only when it is signed and newer than the one it has, so an old list cannot be replayed. Notifications are optional and end-to-end encrypted: Instagram's web push goes through Mozilla to a small relay on a Cloudflare Worker and on to Apple, and a notification extension decrypts each one on the phone, which holds the keys.",
+    stack: ["Swift", "SwiftUI", "WebKit", "GraphQL", "Cloudflare Workers", "Web Push"],
+    metrics: [
+      { label: "Open source, GPL-3.0", provenance: "qual" },
+      { label: "No analytics, no tracking", provenance: "qual" },
+    ],
+    tags: ["iOS", "Privacy by design"],
+  },
+  {
+    id: "unshorted",
+    title: "Unshorted: YouTube without Shorts",
+    context: "Personal · iPhone app",
+    status: "dev",
+    featured: false,
+    website: { href: "https://unshorted.davoigneau.com", label: "Visit unshorted.davoigneau.com" },
+    summary:
+      "An iPhone app for YouTube that keeps the videos and drops the rest: no Shorts, no ads, nothing that plays by itself.",
+    detail:
+      "Subscriptions newest first, search, channels, playlists and your library, with each video in YouTube's own player inside a native page. Background play, Picture in Picture and downloads are built in, and signing in is optional. It calls YouTube's own API from a hidden web view on the phone, so there is no server in between and the app collects nothing. Sibling of Unreeled, built the same way, in internal TestFlight testing.",
+    note:
+      "YouTube's answers mix the videos with dozens of kinds of ad and Shorts blocks. The parser walks the whole answer and keeps only videos, channels and playlists, never reading inside some 31 kinds of ad block or any Shorts block, and it catches Shorts dressed as ordinary videos. In the player, a script that runs before YouTube's own deletes the ad data before the player reads it, and WebKit refuses requests to Google's ad servers. One YouTube page stays loaded out of sight and each video is switched onto it, so playback starts in under a second. Downloads run yt-dlp in a Python interpreter embedded in the app, with picture and sound joined by AVFoundation.",
+    stack: ["Swift", "SwiftUI", "WebKit", "JavaScript", "Python (embedded)", "yt-dlp", "AVFoundation"],
+    metrics: [
+      { label: "No Shorts, no ads, no autoplay", provenance: "qual" },
+      { label: "No analytics, no tracking", provenance: "qual" },
+    ],
+    tags: ["iOS", "Parsing at scale"],
+  },
+
   // ── Personal · quant research ────────────────────────────────────────────────
   {
     id: "trend-following",
@@ -487,14 +683,15 @@ export const PROJECTS: Project[] = [
 ];
 
 /** What a system does, for grouping the register. Every project sits in exactly one lane. */
-export type Lane = "ai" | "records" | "workflows" | "automation" | "platform" | "research";
+export type Lane = "ai" | "records" | "workflows" | "automation" | "platform" | "apps" | "research";
 
 export const LANES: readonly { id: Lane; title: string; blurb: string }[] = [
-  { id: "ai", title: "AI agents and LLM systems", blurb: "agents, retrieval, on-device models, the Claude rollout" },
+  { id: "ai", title: "AI agents and LLM systems", blurb: "agents, retrieval, on-device and document models, the Claude rollout" },
   { id: "records", title: "Financial systems of record", blurb: "fund registry and unit pricing, proposals, risk, registries" },
   { id: "workflows", title: "Client-facing workflows", blurb: "intake, fact-find, strategy papers, surveys, campaign pages" },
-  { id: "automation", title: "Automation and data", blurb: "claims, quotes, telecom analytics, price intelligence, market scanning" },
+  { id: "automation", title: "Automation and data", blurb: "invoices, claims, feedlot margins, fuel prices, satellite pasture, telecom analytics" },
   { id: "platform", title: "Platform and security", blurb: "the delivery playbook and a phishing exercise" },
+  { id: "apps", title: "Apps of my own", blurb: "two iPhone apps: Instagram without Reels, YouTube without Shorts" },
   { id: "research", title: "Quant research", blurb: "a validated momentum strategy and a signal engine" },
 ];
 
@@ -505,6 +702,8 @@ const LANE_OF: Record<string, Lane> = {
   "mp-email": "ai",
   "team-planner": "ai",
   "transcription": "ai",
+  "ag-news-digest": "ai",
+  "docket-reader": "ai",
   "unit-trust": "records",
   "proposal-engine": "records",
   "sma-dashboard": "records",
@@ -520,13 +719,20 @@ const LANE_OF: Record<string, Lane> = {
   "orange-analytics": "automation",
   "refurb-price": "automation",
   "asx-scanner": "automation",
+  "invoice-payments": "automation",
+  "invoice-filer": "automation",
+  "feedlot-margins": "automation",
+  "fuel-map": "automation",
+  "pasture-biomass": "automation",
   "ai-mds": "platform",
   "phishing-sim": "platform",
+  "unreeled": "apps",
+  "unshorted": "apps",
   "trend-following": "research",
   "finance-alerts": "research",
 };
 
-/** Approximate build / ship month per project (YYYY-MM), for date ordering. */
+/** Approximate ship month per project (YYYY-MM), or the month work began on one still in development. */
 const DATES: Record<string, string> = {
   "orange-analytics": "2024-08",
   "refurb-price": "2024-11",
@@ -545,7 +751,7 @@ const DATES: Record<string, string> = {
   "unit-trust": "2026-07",
   "trend-following": "2026-05",
   "smsf-intake": "2026-05",
-  "compliance-reviewer": "2026-06",
+  "compliance-reviewer": "2026-12",
   "ai-mds": "2026-06",
   "csat": "2026-06",
   "landing-platform": "2026-06",
@@ -553,6 +759,15 @@ const DATES: Record<string, string> = {
   "claude-rollout": "2026-06",
   "advice-management": "2026-07",
   "phishing-sim": "2026-07",
+  "invoice-payments": "2026-09",
+  "ag-news-digest": "2026-08",
+  "invoice-filer": "2026-09",
+  "feedlot-margins": "2026-11",
+  "docket-reader": "2026-08",
+  "fuel-map": "2026-11",
+  "pasture-biomass": "2026-10",
+  "unreeled": "2026-11",
+  "unshorted": "2026-11",
 };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

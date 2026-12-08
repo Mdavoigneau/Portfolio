@@ -40,9 +40,8 @@
   --color-brand-tint: #e6f3f1;
   --color-brand-line: #c5e2de;
 
-  /* The two highlighters: evidence, and what is missing */
+  /* The highlighter: evidence */
   --color-hl: #d6f3c2;
-  --color-hl-gap: #f7e4b2;
 
   /* Data - calm, ledger-grade. Green up, brick down, plus chart hues. */
   --color-pos: #157f52;
@@ -216,9 +215,6 @@
     border-radius: 3px;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
-  }
-  mark.hl-gap {
-    background-image: linear-gradient(transparent 10%, var(--color-hl-gap) 10% 90%, transparent 90%);
   }
   [data-fresh] mark.hl {
     transition: background-size 420ms var(--ease-out) calc(140ms + var(--i, 0) * 55ms);

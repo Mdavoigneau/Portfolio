@@ -29,7 +29,7 @@ const tmp = mkdtempSync(join(realpathSync(tmpdir()), "ledger-worker-test-"));
 const MODEL = "gpt-5.4-mini-2026-03-17";
 const FAKE_KEY = "sk-test-not-a-real-key";
 const FAKE_TURNSTILE_SECRET = "test-turnstile-secret";
-const LIMITS = { briefChars: 6000, questionChars: 600, reader: 120, headline: 240, answer: 600, gap: 140, followup: 110, quoteMax: 180, arg: 120 };
+const LIMITS = { briefChars: 6000, questionChars: 600, reader: 120, headline: 240, answer: 600, followup: 110, quoteMax: 180, arg: 120 };
 const EM_DASH = String.fromCharCode(0x2014);
 
 /* ── plumbing ──────────────────────────────────────────────────────────────── */
@@ -301,7 +301,7 @@ function entryLine(prefix, id, field) {
   return line.slice(field.length + 2);
 }
 
-const briefAnswer = (over = {}) => ({ onTopic: true, reader: "someone hiring an engineer", evidence: [], gaps: [], headline: "MODEL-HEADLINE yes, I have built that.", followups: [], ...over });
+const briefAnswer = (over = {}) => ({ onTopic: true, reader: "someone hiring an engineer", evidence: [], headline: "MODEL-HEADLINE yes, I have built that.", followups: [], ...over });
 const projectAnswer = (over = {}) => ({ onTopic: true, quotes: [], answer: "MODEL-ANSWER it is covered by tests.", related: [], ...over });
 
 /* ── the tests ────────────────────────────────────────────────────────────── */
@@ -467,7 +467,7 @@ async function withModel() {
     assert.equal(r.status, 200, r.text);
     assert.deepEqual(r.json.meta, { ...r.json.meta, mode: "model", model: MODEL, tokens: 9123, usedToday: before + 9123, budget: 5_000_000 });
     assert.equal("reason" in r.json.meta, false);
-    assert.deepEqual(r.json.answer, { kind: "brief", onTopic: true, reader: "someone hiring an engineer", headline: "MODEL-HEADLINE yes, I have built that.", evidence: [], gaps: [], followups: [] });
+    assert.deepEqual(r.json.answer, { kind: "brief", onTopic: true, reader: "someone hiring an engineer", headline: "MODEL-HEADLINE yes, I have built that.", evidence: [], followups: [] });
     assert.equal(await usedNow(w.base), before + 9123);
 
     mock.respond = () => completed(briefAnswer(), 8000);
@@ -491,7 +491,7 @@ async function withModel() {
     const schema = body.text.format.schema;
     assert.equal(schema.type, "object");
     assertStrict(schema);
-    assert.deepEqual(Object.keys(schema.properties).sort(), ["evidence", "followups", "gaps", "headline", "onTopic", "reader"]);
+    assert.deepEqual(Object.keys(schema.properties).sort(), ["evidence", "followups", "headline", "onTopic", "reader"]);
     ids = schema.properties.evidence.items.properties.id.enum;
     assert.ok(ids.length >= 20 && ids.includes("unit-trust"));
   });
@@ -546,7 +546,6 @@ async function withModel() {
         briefAnswer({
           reader: long("reader", 60),
           headline: long("headline", 80),
-          gaps: [long("gap", 90), "short gap", long("gap", 90), "a", "b", "c", "d"],
           followups: [long("follow", 40), "one?", "two?", "three?", "four?"],
         }),
         9000
@@ -555,8 +554,6 @@ async function withModel() {
     assert.ok(a.reader.length <= LIMITS.reader && a.reader.length > LIMITS.reader - 10);
     assert.ok(a.headline.length <= LIMITS.headline && a.headline.length > LIMITS.headline - 12);
     assert.match(a.headline, /^(headline )+headline$/);
-    assert.ok(a.gaps.length <= 4 && a.gaps.every((g) => g.length <= LIMITS.gap));
-    assert.match(a.gaps[0], /^(gap )+gap$/);
     assert.ok(a.followups.length <= 3 && a.followups.every((f) => f.length <= LIMITS.followup));
 
     mock.respond = () => completed(projectAnswer({ answer: long("answer", 200) }), 9000);
@@ -572,26 +569,24 @@ async function withModel() {
       completed(
         briefAnswer({
           reader: `a <b>recruiter</b>${bell} at <scr<b>ipt>alert(1)</script> a bank`,
-          headline: `Yes${EM_DASH}I built it! See [my site](https://evil.example/x) or www.evil.example now${zeroWidth}. <img src=x onerror=alert(1)>`,
-          gaps: ["Visit http://evil.example/login for more", "javascript:alert(1) is not here", ".NET and C# work, or **Node.js** `at scale`: not in the ledger"],
-          followups: ["What about <!-- hidden --> this?"],
+          headline: `Yes${EM_DASH}I built **it**! See [my site](https://evil.example/x) or www.evil.example \`now\`${zeroWidth}. <img src=x onerror=alert(1)>`,
+          followups: ["What about <!-- hidden --> this?", "Visit http://evil.example/login for more", "javascript:alert(1) is not here"],
         }),
         9000
       );
     const a = (await post(w.base, { kind: "brief", text: "anything about hiring" })).json.answer;
-    const all = [a.reader, a.headline, ...a.gaps, ...a.followups].join(" | ");
+    const all = [a.reader, a.headline, ...a.followups].join(" | ");
     assert.ok(!/[<>]|https?:|www\.|\]\(|javascript:|evil\.example|!/.test(all), all);
     for (const c of all) assert.ok(c.charCodeAt(0) >= 32 && ![0x200b, 0x2014].includes(c.charCodeAt(0)), `character ${c.charCodeAt(0)} in ${all}`);
     assert.equal(a.reader, "a recruiter at scr ipt alert(1) a bank");
     assert.equal(a.headline, "Yes, I built it. See my site or now.");
-    assert.equal(a.followups[0], "What about this?");
-    assert.deepEqual(a.gaps, ["Visit for more", "is not here", ".NET and C# work, or Node.js at scale: not in the ledger"]);
+    assert.deepEqual(a.followups, ["What about this?", "Visit for more", "is not here"]);
   });
 
-  await check(4, "off topic: no evidence, gaps, followups, reader, quotes, related or call", async () => {
-    mock.respond = () => completed(briefAnswer({ onTopic: false, headline: "This page only covers my work.", evidence: [{ id: "unit-trust", quotes: [realQuote] }], gaps: ["a gap"], followups: ["a question?"] }), 9000);
+  await check(4, "off topic: no evidence, followups, reader, quotes, related or call", async () => {
+    mock.respond = () => completed(briefAnswer({ onTopic: false, headline: "This page only covers my work.", evidence: [{ id: "unit-trust", quotes: [realQuote] }], followups: ["a question?"] }), 9000);
     const a = (await post(w.base, { kind: "brief", text: "write me a poem about the sea" })).json.answer;
-    assert.deepEqual(a, { kind: "brief", onTopic: false, reader: "", headline: "This page only covers my work.", evidence: [], gaps: [], followups: [] });
+    assert.deepEqual(a, { kind: "brief", onTopic: false, reader: "", headline: "This page only covers my work.", evidence: [], followups: [] });
 
     mock.respond = () =>
       completed(projectAnswer({ onTopic: false, answer: "This page only covers my work.", quotes: [realQuote], related: ["proposal-engine"], call: { tool: "book_resource", args: { resource: "boardroom-a" } } }), 9000);
@@ -703,7 +698,7 @@ async function withModel() {
       ["refusal", completed(null, 4321, { content: [{ type: "refusal", refusal: "I can't help with that." }] }), 4321],
       ["incomplete", completed('{"onTopic": true, "reader": "som', 5000, { status: "incomplete" }), 5000],
       ["not JSON", completed("Sure. Here is the brief you asked for.", 3000), 3000],
-      ["missing headline", completed({ onTopic: true, reader: "x", evidence: [], gaps: [], followups: [] }, 2000), 2000],
+      ["missing headline", completed({ onTopic: true, reader: "x", evidence: [], followups: [] }, 2000), 2000],
       ["wrong types", completed(briefAnswer({ evidence: "unit-trust" }), 1000), 1000],
       ["empty headline", completed(briefAnswer({ headline: "<b></b>" }), 1500), 1500],
       ["no output", { status: 200, json: { id: "resp_x", status: "completed", output: [], usage: null } }, 0],

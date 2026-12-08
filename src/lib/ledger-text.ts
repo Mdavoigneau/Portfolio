@@ -1,4 +1,5 @@
 import {
+  DATE_VERB,
   LANE_TOTALS,
   LANES,
   LEDGER,
@@ -44,9 +45,10 @@ export function entryMarkdown(p: DatedProject): string {
     "",
     `- Context: ${plain(p.context)}`,
     `- Status: ${plain(STATUS_LABEL[p.status])}`,
-    `- Shipped: ${formatProjectMonth(p.date)}`,
+    `- ${DATE_VERB[p.status]}: ${formatProjectMonth(p.date)}`,
     `- Kind of work: ${laneTitle(p)}`,
     `- Page: ${url(entryPath(p.id))}`,
+    p.website ? `- Website: ${p.website.href}` : null,
     demoLine(p),
     "",
     "## What it does",
@@ -188,6 +190,7 @@ export function ledgerJson(): unknown {
       metrics: p.metrics,
       tags: p.tags ?? [],
       miniature: Boolean(DEMO_INFO[p.id] ?? DEMO_PAGES[p.id]),
+      website: p.website?.href ?? null,
     })),
   };
 }
@@ -217,7 +220,8 @@ export function corpus(): string {
       `context: ${plain(p.context)}`,
       `kind of work: ${laneTitle(p)}`,
       `status: ${plain(STATUS_LABEL[p.status])}`,
-      `shipped: ${formatProjectMonth(p.date)}`,
+      `${DATE_VERB[p.status].toLowerCase()}: ${formatProjectMonth(p.date)}`,
+      ...(p.website ? ["website: its own public site, linked from its page"] : []),
       `metrics: ${p.metrics.map((m) => `${m.label} (${PROVENANCE_LABEL[m.provenance].toLowerCase()})`).join("; ")}`,
       `stack: ${p.stack.join(", ")}`,
       `summary: ${p.summary}`,
