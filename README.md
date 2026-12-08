@@ -28,7 +28,7 @@ working miniature on synthetic data.
 - **One Worker** (`worker/`). It answers `POST /api/ask` and nothing else; every other
   request is a static file. See "The agent" below.
 - **Readable without a browser.** Every page has a Markdown twin (`/index.md`,
-  `/work/<id>.md`), plus `/llms.txt`, `/ledger.json`, a sitemap and schema.org data. People,
+  `/work/<id>.md`, `/resume.md`), plus `/llms.txt`, `/ledger.json`, a sitemap and schema.org data. People,
   crawlers and agents are served the same facts in different formats, never different facts.
 - **Tailwind CSS v4** (CSS-first `@theme` tokens in `src/styles/global.css`), **Radix**
   primitives, **d3-scale / d3-shape** for the miniatures' chart geometry (raw SVG by hand),
@@ -67,12 +67,29 @@ npm run dev:agent  # builds, then serves ./dist and the Worker on http://localho
 npm run typecheck  # astro check, then tsc on worker/ (both strict)
 npm run test:agent # the Worker's tests, against a local mock of the model and of Turnstile
 npm run build      # typecheck, then astro build into dist/
+npm run resume     # after editing public/resume.html: rebuilds its PDF and Markdown twin
 ```
 
 With only `npm run dev`, a typed question is answered by the keyword fallback. Run
 `npm run dev:agent` alongside it and the pages reach the Worker (the dev server forwards
 `/api/*` to port 8787). To call the model locally, copy `.dev.vars.example` to `.dev.vars`
 and put a key in it; `.dev.vars` is gitignored.
+
+### The résumé
+
+`public/resume.html` (served at `/resume`) is the only place the résumé's words live.
+`npm run resume` runs `resume/build.py`, which reads the page and writes the two copies
+that go with it:
+
+- `public/Matteo-Davoigneau-Resume.pdf`, typeset by XeLaTeX through `resume/resume.tex`
+  in one column for applicant-tracking systems: the name as the first line, plain section
+  names, whole words and embedded fonts with a Unicode map.
+- `public/resume.md`, its Markdown twin.
+
+The script then reads the PDF back as a parser would, and fails if it holds any word the
+page doesn't, or misses one, or has letter-spaced text, an unmapped font or an em dash.
+It needs Python 3 and XeLaTeX (BasicTeX is enough) plus poppler's `pdftotext`. It runs
+locally, not in the Cloudflare build, so commit the PDF and the twin with the page.
 
 `design/directions.html` holds the three first-screen sketches this version grew from. Open
 the file directly in a browser.

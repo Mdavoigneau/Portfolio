@@ -19,3 +19,6 @@ applications/
 .wrangler
 .dev.vars
 .astro
+
+# The résumé's LaTeX build folder (npm run resume writes the PDF and twin into public/)
+resume/build/

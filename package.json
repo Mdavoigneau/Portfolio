@@ -10,7 +10,8 @@
     "build": "astro check && tsc -p worker && astro build",
     "typecheck": "astro check && tsc -p worker",
     "test:agent": "node worker/test/run.mjs",
-    "deploy": "npx wrangler deploy"
+    "deploy": "npx wrangler deploy",
+    "resume": "python3 resume/build.py"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",

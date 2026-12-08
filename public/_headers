@@ -9,6 +9,10 @@
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
 
+# The résumé's web font
+/fonts/*
+  Cache-Control: public, max-age=31536000
+
 # The machine-readable twins: fresh within the hour, and open to any reader
 /*.md
   Cache-Control: public, max-age=3600

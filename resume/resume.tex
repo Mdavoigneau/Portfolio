@@ -1,0 +1,91 @@
+% The PDF résumé's layout. Its words are not in this file: build.py reads them from
+% public/resume.html into build/content.tex, so the PDF always says what the page says.
+% Build it with `npm run resume`, not by running XeLaTeX on this file by hand.
+%
+% Laid out for screeners as much as for people: one column in reading order, the name as the
+% first line, plain section names with no letter-spacing, whole words (no hyphenation and no
+% fi or fl ligatures), and embedded fonts with a Unicode map, so a parser gets back the same
+% text a reader sees.
+\documentclass[10pt]{article}
+\usepackage[a4paper, top=12mm, bottom=12mm, left=16mm, right=16mm]{geometry}
+\usepackage{fontspec}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks, pdfdisplaydoctitle, pdflang={en-AU}, pdfcreator={XeLaTeX, from davoigneau.com/resume}]{hyperref}
+
+% Hanken Grotesk, the page's typeface, cut at the weights the page uses (see fonts/README.md).
+\defaultfontfeatures{Path = fonts/, Ligatures = {NoCommon}}
+\setmainfont{HankenGrotesk-W400.ttf}[
+  BoldFont = HankenGrotesk-W660.ttf,
+  ItalicFont = HankenGrotesk-W400.ttf, ItalicFeatures = {FakeSlant = 0.16},
+  BoldItalicFont = HankenGrotesk-W660.ttf, BoldItalicFeatures = {FakeSlant = 0.16}]
+\newfontfamily\headfont{HankenGrotesk-W720.ttf}
+\newfontfamily\namefont{HankenGrotesk-W780.ttf}
+
+% The page's palette, a step darker where small text sits on white paper.
+\definecolor{ink}{HTML}{1B1813}
+\definecolor{inksoft}{HTML}{4A453C}
+\definecolor{muted}{HTML}{6B6558}
+\definecolor{accent}{HTML}{15665A}
+\definecolor{rule}{HTML}{CFC6B2}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\raggedright
+\frenchspacing
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+\makeatletter
+% Start a new page unless #1 of room is left, so no heading sits alone at the foot of a page.
+\newcommand{\KeepRoom}[1]{\par\begingroup\setlength{\dimen@}{#1}%
+  \vskip\z@\@plus\dimen@\penalty-100\vskip\z@\@plus-\dimen@
+  \vskip\dimen@\penalty9999\vskip-\dimen@\vskip\z@skip\endgroup}
+\makeatother
+
+% A separator with real spaces round it, so a parser reads two words, never "saved·Python".
+\newcommand{\Dot}{\unskip\nobreak\hspace{0.32em}·\hspace{0.32em plus 0.1em}\ignorespaces}
+
+\newcommand{\Header}[4]{% name, headline, line under it, contact details
+  {\namefont\fontsize{23}{27}\selectfont #1\par}
+  \vspace{3pt}
+  {\headfont\color{accent}#2\par}
+  \vspace{1pt}
+  {\color{inksoft}#3\par}
+  \vspace{4pt}
+  {\small #4\par}}
+\newcommand{\Pitch}[1]{\vspace{8pt}{\color{inksoft}#1\par}}
+\newcommand{\Focus}[1]{\vspace{4pt}{\small\color{accent}#1\par}}
+
+\newcommand{\Section}[1]{%
+  \par\addvspace{9pt}\KeepRoom{5\baselineskip}%
+  {\headfont\fontsize{11.5}{14}\selectfont\color{accent}#1\par}%
+  \nopagebreak\vspace{2pt}{\color{rule}\hrule height 0.6pt}\nopagebreak\vspace{4pt}}
+\newcommand{\SectionNote}[1]{{\small\color{muted}#1\par}\nopagebreak\vspace{2pt}}
+
+\newcommand{\Entry}[3]{% role, organisation, dates
+  \par\addvspace{5pt}\KeepRoom{3\baselineskip}%
+  {\headfont #1}{\color{muted}\Dot #2}\hfill{\small\color{muted}#3}\par\nopagebreak}
+\newenvironment{Bullets}
+  {\begin{itemize}[leftmargin=12pt, labelsep=5pt, itemsep=1.2pt, parsep=0pt, topsep=2pt,
+    label={\color{accent}\textbullet}]}
+  {\end{itemize}}
+\newcommand{\Detail}[1]{\vspace{1pt}{\small\color{inksoft}#1\par}}
+
+\newcommand{\Project}[5]{% name, context, measure, what it is, what it is built with
+  \par\addvspace{6pt}\KeepRoom{4\baselineskip}%
+  {\headfont #1}\hfill{\small\color{muted}#2}\par\nopagebreak\vspace{1pt}
+  #4\par\nopagebreak\vspace{1.5pt}
+  {\small\color{muted}{\bfseries\color{accent}#3}\Dot #5\par}}
+
+\newcommand{\SkillRow}[2]{\par\addvspace{2.5pt}{\bfseries #1:} #2\par}
+\newcommand{\SkillMore}[1]{\par\hspace*{1em}#1\par}
+
+\input{build/meta}
+
+\begin{document}
+\color{ink}
+\fontsize{9.5}{12.3}\selectfont
+\input{build/content}
+\end{document}
