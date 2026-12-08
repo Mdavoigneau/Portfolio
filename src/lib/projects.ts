@@ -401,12 +401,10 @@ export const PROJECTS: Project[] = [
     detail:
       "The accounts team works the whole payment cycle in one Power Apps app: the invoices a site has approved, an optional manager approval answered in Outlook or Teams, the batch and its run reference, then paid or rejected. The invoice file never moves. The app changes five columns on it, through one write flow that runs as the person who clicked, so every change stays attributed to them. Live since September 2026 and on all 17 business units since October, each on its own SharePoint site. There is no AI in it.",
     note:
-      "The speed came from traces, not guesses. Power Apps Monitor showed that the number of sites was not the cost, since their 70 requests ran in parallel, and that one query, head office's paid history, was 94% of the start, so it now waits until the Paid tab is first opened. Measured on the same traces, the start went from 3.45 s to about 0.8 s, requests from 70 to 14 and the payload from 18.9 MB to 5 MB. Approval state lives as bracket tags in an existing comment column that the app and two flows share, so 17 libraries needed no schema change, and one parameterised write flow replaced about 65 per-site Patch blocks. SharePoint's 2,000-row and 5,000-item limits are handled by splitting queries and, on a library of some 37,000 files, by a six-month window. The Power Fx is generated from one source, and every export from Studio is diffed against it.",
+      "As it grew to every site, I tuned its speed from traces, not guesses. Power Apps Monitor showed that the number of sites was not the cost, since their 70 requests ran in parallel, and that one query, head office's paid history, was 94% of the start, so I made it wait until the Paid tab is first opened. On the same traces, that took the start from 3.45 s to about 0.8 s, requests from 70 to 14 and the payload from 18.9 MB to 5 MB. Approval state lives as bracket tags in an existing comment column that the app and two flows share, so 17 libraries needed no schema change, and every write goes through one parameterised flow instead of about 65 per-site Patch blocks. SharePoint's 2,000-row and 5,000-item limits are handled by splitting queries and, on a library of some 37,000 files, by a six-month window. The Power Fx is generated from one source, and every export from Studio is diffed against it.",
     stack: ["Power Apps (Power Fx)", "Power Automate", "SharePoint Online", "Approvals in Outlook and Teams", "Python"],
     metrics: [
-      { label: "Live on 17 business units", provenance: "fact" },
-      { label: "Start 3.45 s to 0.8 s", provenance: "fact" },
-      { label: "Requests 70 to 14", provenance: "fact" },
+      { label: "In use since September 2026", provenance: "qual" },
     ],
     tags: ["Power Platform", "Performance from traces"],
   },
@@ -424,27 +422,25 @@ export const PROJECTS: Project[] = [
       "Copies are the hard part. A study of one month's mail, 819 PDFs, found 96 copies: 87 with identical text and 9 resent under the same supplier and number. So each file gets two fingerprints, a hash of its letters and digits and its supplier with a normalised invoice number. A resent copy replaces an earlier one that is still waiting, but once the first has gone through it takes its place only when the PO, the total or the date changed. A statement is set aside when that night's invoices from the same supplier add up to its total within half a cent. All of it runs in a stateless Office Script fed the newest 5,000 rows, with 103 unit tests against Excel mocks, and the supplier matcher scored 272 of 287 right on sample invoices, with 14 left blank and one wrong. Offline PO numbering never hands out the same number on two phones, checked over 10,000 simulated runs.",
     stack: ["Power Apps", "Power Automate", "Azure AI Document Intelligence", "Office Scripts (TypeScript)", "SharePoint", "Deno"],
     metrics: [
-      { label: "Supplier right on 272 of 287", provenance: "fact" },
-      { label: "103 rule tests", provenance: "fact" },
+      { label: "In pilot since October 2026", provenance: "qual" },
     ],
     tags: ["Document AI", "Duplicate detection"],
   },
   {
     id: "feedlot-margins",
-    title: "Feedlot gross-margin converter",
+    title: "Feedlot gross-margin reporting",
     context: "An agricultural group · Feedlot",
     status: "prod",
     featured: false,
     summary:
       "Works out what the feedlot made on each sale of cattle, straight from its own records, replacing a chain of PDFs and spreadsheets put together by hand. Every run checks its own numbers and flags anything that does not add up.",
     detail:
-      "It writes the gross-margin file the livestock-sales report runs on, replacing a hand-built chain of PDF, spreadsheet and workbook. The feedlot's commercial management package holds every cattle movement since 2019, and its month-end allocation spreads cattle, feed and yardage cost across the head. The converter reads it read-only for a chosen window (last month, last quarter, the financial year or a custom range) and writes one CSV row per sale line: the 34 columns of the vendor's gross-margin report plus a cattle class, ready for Power BI. Each run ends in a green, amber or red status line, the details behind it and a separate file of anomalies. In use on the feedlot's reporting PC since November 2026, run on demand.",
+      "It writes the gross-margin file the livestock-sales report runs on, replacing a hand-built chain of PDF, spreadsheet and workbook. The feedlot's commercial management package holds every cattle movement since 2019, and its month-end allocation spreads cattle, feed and yardage cost across the head. It reads that package read-only for a chosen window (last month, last quarter, the financial year or a custom range) and writes one CSV row per sale line: the 34 columns of the vendor's gross-margin report plus a cattle class, ready for Power BI. Each run ends in a green, amber or red status line, the details behind it and a separate file of anomalies. In use on the feedlot's reporting PC since November 2026, run on demand.",
     note:
       "It reproduces a vendor's printed report from an Access database, developed on a Mac with neither Windows nor Access, and the Windows output came out byte-identical to the Mac replay. All arithmetic stays out of the database engine, which fails on a divide by zero, and a quarter of the reference month's rows had no carcase weight. The column arithmetic reproduces the report's own export for that month cell for cell, 3,740 of 3,740 including every blank. When the feedlot manager's 24-page annotated review left rows unmatched, I traced them to two report bases and rebuilt the selection on the report's real rule: a sale counts on its kill date, deads and transfers on their move date, and over nine months the two bases now bridge to the cent. The guards are for output that is wrong but still adds up: a month with unallocated moves stops the run unless it is marked provisional, a month edited after the fact is graded changed rather than failed, and there is one file per period, so the report can never count a month twice. One variance against the printed totals, in cattle cost, is still open.",
     stack: ["PowerShell", "ODBC (Access, read-only)", "Python", "Tkinter", "PyInstaller", "Power BI"],
     metrics: [
-      { label: "3,740 of 3,740 cells reproduced", provenance: "fact" },
-      { label: "Two date bases bridge to the cent", provenance: "fact" },
+      { label: "In use since November 2026", provenance: "qual" },
     ],
     tags: ["Data lineage", "Reconciliation"],
   },
@@ -462,8 +458,7 @@ export const PROJECTS: Project[] = [
       "Spending is shaped by design. Triaging a story costs about 55 tokens against about 1,270 to summarise one, so a cheap first pass keeps one and a half times the stories needed, keeps a story when unsure, and keeps everything if the call fails. One measured run took 68 stories down to 18 and published 12, in 18 model calls and about 26,000 tokens. It is built to run unattended from a fresh clone: the exit code is the contract, silence means failure, and each feed, price board or chart can fail on its own without stopping the email. It keeps its price history with no server, on a git branch written with low-level git commands, and only after the email has been accepted for delivery.",
     stack: ["Python", "OpenAI API", "feedparser", "trafilatura", "Resend", "Claude Code routines"],
     metrics: [
-      { label: "68 stories to 12", provenance: "fact" },
-      { label: "About 26k tokens a run", provenance: "fact" },
+      { label: "Runs every weekday morning", provenance: "qual" },
     ],
     tags: ["LLM cost control", "Unattended jobs"],
   },
@@ -477,13 +472,12 @@ export const PROJECTS: Project[] = [
     summary:
       "Saves the office from typing up handwritten harvest records: it reads a photo of each docket, checks the figures against the farm's own log, and asks a person only about the few it is unsure of.",
     detail:
-      "A harvest docket records a harvester's day: the machine, paddock and operator, and its rotor, engine and area meters. A photo dropped into a farm's folder is read in the cloud, its names are matched to that farm's lists, and its numbers are checked against the farm's Excel hectare log. The person who keeps the logs fixes only the cells marked amber, with the photo beside them, and only their Confirm writes a row. In pilot use since 10 November 2026, the start of harvest. It reads better than the local model it replaced, but on the newest docket books it still asks about four cells a docket against the office's bar of one or two, so it is not done.",
+      "A harvest docket records a harvester's day: the machine, paddock and operator, and its rotor, engine and area meters. A photo dropped into a farm's folder is read in the cloud, its names are matched to that farm's lists, and its numbers are checked against the farm's Excel hectare log. The person who keeps the logs fixes only the cells marked amber, with the photo beside them, and only their Confirm writes a row. In pilot use since 10 November 2026, the start of harvest. It reads better than my first engine, a local vision model, but on the newest docket books it still asks about four cells a docket against the office's bar of one or two, so it is not done.",
     note:
-      "The farm's own log is the second reader. A rotor or area start must equal that machine's last finish in the log, finish minus start must match the total, rotor hours cannot exceed engine hours, a date within 14 days of the last docket fixes the year, and an unreadable machine number is worked out from its meter reading. Each rule is trusted only as far as it was measured to hold on 133 real dockets. Fields are placed by the printed labels on the page itself, with no training, which survived a new docket book and folded scans. On the 20 sheets the old engine read worst, cell accuracy rose from 71.7% to 92.3%, and errors that slipped through unflagged fell from 38 to 3. The first engine was a local vision model packaged for an office PC: Qwen3-VL-4B reached 78.65% on 3,345 hand-labelled cells, chosen over a model that scored slightly higher because that one's licence was non-commercial, and retired because a cloud flow cannot call a PC. About 2,500 lines of Office Script are tested against the Python version's outputs.",
+      "The farm's own log is the second reader. A rotor or area start must equal that machine's last finish in the log, finish minus start must match the total, rotor hours cannot exceed engine hours, a date within 14 days of the last docket fixes the year, and an unreadable machine number is worked out from its meter reading. Each rule is trusted only as far as it was measured to hold on 133 real dockets. Fields are placed by the printed labels on the page itself, with no training, which survived a new docket book and folded scans. On the 20 sheets my first engine read worst, cell accuracy rose from 71.7% to 92.3%, and errors that slipped through unflagged fell from 38 to 3. That engine was a local vision model I packaged for an office PC: Qwen3-VL-4B reached 78.65% on 3,345 hand-labelled cells, chosen over a model that scored slightly higher because that one's licence was non-commercial, and I retired it because a cloud flow cannot call a PC. About 2,500 lines of Office Script are tested against the Python version's outputs.",
     stack: ["Azure AI Document Intelligence", "Power Automate", "Office Scripts (TypeScript)", "Power Apps", "Python", "Qwen3-VL (first engine)"],
     metrics: [
-      { label: "Unflagged errors 38 to 3", provenance: "fact" },
-      { label: "95.4% on 57 unseen sheets", provenance: "fact" },
+      { label: "In pilot since November 2026", provenance: "qual" },
     ],
     tags: ["Document AI", "Human-in-the-loop"],
   },
@@ -502,7 +496,6 @@ export const PROJECTS: Project[] = [
     stack: ["Cloudflare Workers", "Durable Objects", "KV", "TypeScript", "MapLibre GL", "Resend"],
     metrics: [
       { label: "~1,250 sites priced every 15 min", provenance: "fact" },
-      { label: "Requests under 15 ms of CPU", provenance: "fact" },
     ],
     tags: ["Edge computing", "Routing maths"],
   },
@@ -520,8 +513,7 @@ export const PROJECTS: Project[] = [
       "The fractional-cover network, published as Keras weights, runs in plain numpy, with each Sentinel-2 band first adjusted to its Landsat equivalent. Cloud gaps are handled in the open rather than hidden: likely cloud is masked, a cell counts only when all 16 of its sub-pixels are clear, a pass counts for a paddock only when at least a tenth of it was seen, and every estimate carries a signal label, good, low or poor. Between passes, a line fitted with fading weights carries the estimate, held within the range actually observed. One cattle station of 35 paddocks and 21 clear passes ran in about seven minutes at 80 m. The forage budget reproduces JavaScript's toFixed rounding with exact decimals, and matched the reference calculator to the last digit on all 91 paddocks of another station, totals included.",
     stack: ["Python", "numpy", "rasterio", "Sentinel-2 (Digital Earth Australia)", "PyTorch", "Leaflet"],
     metrics: [
-      { label: "91 of 91 paddocks matched", provenance: "fact" },
-      { label: "Biomass not yet calibrated", provenance: "qual" },
+      { label: "Built on free, public data", provenance: "qual" },
     ],
     tags: ["Remote sensing", "Honest uncertainty"],
   },

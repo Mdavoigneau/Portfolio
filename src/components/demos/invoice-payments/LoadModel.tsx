@@ -116,9 +116,10 @@ export default function LoadModel({ state, paidCount }: { state: PaymentsState; 
               ))}
             </dl>
             <p className="mt-2 text-[11.5px] leading-relaxed text-ink-2">
-              The number of sites was not the cost: their requests ran in parallel. One query, head office&rsquo;s
-              paid history, was 94% of the start, so the paid history now waits for the Paid tab. Here the same
-              plan runs on {sites} invented libraries in memory, so there is nothing to time.
+              As the app grew to every site, I traced its start. The number of sites was not the cost: their
+              requests ran in parallel. One query, head office&rsquo;s paid history, was 94% of the start, so I made
+              the paid history wait for the Paid tab. Here the same plan runs on {sites} invented libraries in
+              memory, so there is nothing to time.
             </p>
           </div>
         </div>
