@@ -16,10 +16,10 @@ export type AppEnv = Omit<Env, "OPENAI_API_KEY" | "TURNSTILE_SECRET_KEY"> & {
 
 export const DEFAULTS = {
   budget: 5_000_000,
-  model: "gpt-5.4-mini-2026-03-17",
+  model: "gpt-5.6-luna",
   baseUrl: "https://api.openai.com/v1",
   siteverify: "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-  origins: ["https://davoigneau.com"],
+  origins: ["https://davoigneau.com", "https://www.davoigneau.com"],
   outputCap: 700,
   timeoutMs: 20_000,
 } as const;
@@ -62,8 +62,8 @@ const EFFORTS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as 
 export type Effort = (typeof EFFORTS)[number];
 
 /**
- * reasoning.effort is model-dependent: gpt-5.4-mini takes none (its default), low, medium,
- * high and xhigh; some later models reject "none". An unknown or empty value sends nothing,
+ * reasoning.effort is model-dependent: gpt-5.6-luna takes none, low, medium (its default),
+ * high, xhigh and max; some models reject "none". An unknown or empty value sends nothing,
  * which leaves the model on its own default.
  */
 export function reasoningEffort(env: Pick<AppEnv, "OPENAI_REASONING_EFFORT">): Effort | null {

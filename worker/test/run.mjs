@@ -26,7 +26,7 @@ const root = resolve(here, "../..");
 const wranglerBin = join(root, "node_modules/wrangler/bin/wrangler.js");
 const tmp = mkdtempSync(join(realpathSync(tmpdir()), "ledger-worker-test-"));
 
-const MODEL = "gpt-5.4-mini-2026-03-17";
+const MODEL = "gpt-5.6-luna";
 const FAKE_KEY = "sk-test-not-a-real-key";
 const FAKE_TURNSTILE_SECRET = "test-turnstile-secret";
 const LIMITS = { briefChars: 6000, questionChars: 600, reader: 120, headline: 240, answer: 600, followup: 110, quoteMax: 180, arg: 120 };
@@ -151,6 +151,7 @@ const mockServer = http.createServer((req, res) => {
       mock.turnstile.push(form);
       if (form.secret !== FAKE_TURNSTILE_SECRET) return send(200, { success: false, "error-codes": ["invalid-input-secret"] });
       if (form.response === "pass-site") return send(200, { success: true, hostname: "davoigneau.com", "error-codes": [], challenge_ts: new Date().toISOString() });
+      if (form.response === "pass-www") return send(200, { success: true, hostname: "www.davoigneau.com", "error-codes": [], challenge_ts: new Date().toISOString() });
       if (form.response === "pass-elsewhere") return send(200, { success: true, hostname: "evil.example", "error-codes": [] });
       if (form.response === "siteverify-down") return send(503, { error: "unavailable" });
       return send(200, { success: false, "error-codes": ["invalid-input-response"] });
@@ -413,7 +414,7 @@ async function noKey() {
     isRefused(await post(w.base, body, { headers: { Origin: "https://evil.example" } }), 403, "bad_request");
     isRefused(await post(w.base, body, { headers: { Origin: "null" } }), 403, "bad_request");
     isRefused(await post(w.base, body, { headers: { Origin: "https://davoigneau.com.evil.example" } }), 403, "bad_request");
-    for (const Origin of ["https://davoigneau.com", "http://localhost:5173", "http://127.0.0.1:8787"]) {
+    for (const Origin of ["https://davoigneau.com", "https://www.davoigneau.com", "http://localhost:5173", "http://127.0.0.1:8787"]) {
       const r = await post(w.base, body, { headers: { Origin } });
       assert.equal(r.status, 200, Origin);
       assert.equal(r.headers["access-control-allow-origin"], undefined);
@@ -851,6 +852,13 @@ async function challenge() {
     const h = await health(w.base);
     assert.deepEqual([h.json.mode, h.json.challenge], ["model", true]);
     assert.ok(!h.text.includes(FAKE_TURNSTILE_SECRET) && !h.text.includes(FAKE_KEY));
+  });
+  await check(7, "a token issued on www reaches the model too", async () => {
+    const before = mock.openai.length;
+    const r = await post(w.base, { ...body, token: "pass-www" }, { headers: { Origin: "https://www.davoigneau.com" } });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.meta.mode, "model");
+    assert.equal(mock.openai.length, before + 1);
   });
   await w.stop();
 

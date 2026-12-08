@@ -48,20 +48,21 @@ ENVIRONMENT = "production"
 # The ceiling: after this many tokens in a UTC day the agent stops calling the model and
 # answers from the keyword matcher until 00:00 UTC. "0" switches the model off.
 # Every deploy re-applies this file, so change the number here, not in the dashboard.
-# OpenAI's free daily allowance for this model's group was 2.5M or 10M tokens, by usage
-# tier, when checked in December 2026: keep this number at or under yours.
+# OpenAI's free daily allowance for this model's group (shared by gpt-5.6-luna and
+# gpt-5.4-mini) was 2.5M or 10M tokens, by usage tier, when checked in December 2026: keep
+# this number at or under yours.
 DAILY_TOKEN_BUDGET = "5000000"
-OPENAI_MODEL = "gpt-5.4-mini-2026-03-17"
+OPENAI_MODEL = "gpt-5.6-luna"
 OPENAI_BASE_URL = "https://api.openai.com/v1"
-# Model-dependent. gpt-5.4-mini takes none (its default), low, medium, high, xhigh; some
-# later models reject "none". Empty leaves the model on its own default. Reasoning tokens
+# Model-dependent. gpt-5.6-luna takes none, low, medium (its default), high, xhigh and
+# max; some models reject "none". Empty leaves the model on its own default. Reasoning tokens
 # count against OPENAI_MAX_OUTPUT_TOKENS, so raise that with it.
 OPENAI_REASONING_EFFORT = "none"
 OPENAI_MAX_OUTPUT_TOKENS = "700"
 OPENAI_TIMEOUT_MS = "20000"
 # Sites whose pages may call /api/ask (comma-separated), and whose Turnstile tokens are
 # accepted. localhost on any port is always allowed as an Origin.
-ALLOWED_ORIGINS = "https://davoigneau.com"
+ALLOWED_ORIGINS = "https://davoigneau.com,https://www.davoigneau.com"
 TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
 # Secrets are never written in this file. Set them once, from a terminal:
