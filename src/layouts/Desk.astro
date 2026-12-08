@@ -1,8 +1,8 @@
 ---
 import Base from "./Base.astro";
 import Halftone from "@/components/Halftone.astro";
+import SiteFooter from "@/components/SiteFooter.astro";
 import { SITE } from "@/lib/site";
-import { WORK_NOTE } from "@/lib/about";
 import { LEDGER } from "@/lib/projects";
 
 interface Props {
@@ -51,15 +51,7 @@ const links = [
     <main id="main" class="sheet">
       <slot />
 
-      <footer class="mt-16 border-t border-line pt-6 text-sm leading-relaxed text-ink-3">
-        <p class="max-w-[42rem]">{WORK_NOTE}</p>
-        <p class="mt-4 flex flex-wrap gap-x-5 gap-y-1">
-          <span>© {SITE.name}</span>
-          <a href={SITE.github} rel="noopener noreferrer" class="underline decoration-line-strong underline-offset-4">Source on GitHub</a>
-          <a href={SITE.linkedin} rel="noopener noreferrer" class="underline decoration-line-strong underline-offset-4">LinkedIn</a>
-          <a href="/llms.txt" class="underline decoration-line-strong underline-offset-4">For agents: llms.txt</a>
-        </p>
-      </footer>
+      <SiteFooter />
     </main>
 
     <Halftone />

@@ -1,0 +1,131 @@
+---
+import { SITE } from "@/lib/site";
+import { WORK_NOTE } from "@/lib/about";
+
+/**
+ * The foot of every sheet: who I am, where to go next, the note on the work, and the desert
+ * print the sheet ends on. It sits inside the sheet and speaks the page's own type, so the
+ * print, running to the sheet's edges, is the only new thing. The design, the masters and the
+ * export script are in design/footer-assets (see USAGE.txt); the exports are public/images/footer.
+ * The art is decorative: empty alt text, hidden from assistive tech, lazy-loaded, its space
+ * held by width, height and aspect-ratio.
+ */
+
+const year = new Date().getFullYear();
+
+const explore = [
+  { href: "/work/", label: "Work", external: false },
+  { href: SITE.resume, label: "Résumé", external: false },
+  { href: "/llms.txt", label: "llms.txt", external: false },
+];
+const connect = [
+  { href: `mailto:${SITE.email}`, label: "Email", external: false },
+  { href: SITE.github, label: "GitHub", external: true },
+  { href: SITE.linkedin, label: "LinkedIn", external: true },
+];
+const columns = [
+  { title: "Explore", links: explore },
+  { title: "Connect", links: connect },
+];
+
+/** The exports, by variant: the square one below 40rem keeps both figures and the fire. */
+const srcset = (variant: "mobile" | "desktop", widths: number[], format: "avif" | "webp") =>
+  widths.map((w) => `/images/footer/mosaic-${variant}-${w}.${format} ${w}w`).join(", ");
+const MOBILE = [480, 768, 1024, 1254];
+const DESKTOP = [640, 960, 1440, 1774];
+/** The sheet's full width: right of the 23.25rem rail and its 3rem margin on the desk, the screen below 64rem. */
+const SIZES = "(min-width: 64rem) calc(100vw - 26.25rem), 100vw";
+---
+
+<footer class="site-footer mt-16 border-t border-line pt-10">
+  <div class="top">
+    <div class="identity">
+      <p class="font-serif text-[1.75rem] font-medium leading-tight tracking-[-0.01em] text-ink sm:text-[2rem]">{SITE.name}</p>
+      <p class="mt-2 font-serif text-lg text-ink-2">Software that adapts to you.</p>
+      <p class="mt-1 text-sm text-ink-3">{SITE.role} · Sydney</p>
+    </div>
+    {
+      columns.map((c) => (
+        <nav aria-label={c.title}>
+          <h2 class="font-sans text-sm font-semibold tracking-normal text-ink">{c.title}</h2>
+          <ul class="mt-3 space-y-2 text-sm">
+            {c.links.map((l) => (
+              <li>
+                <a href={l.href} rel={l.external ? "noopener noreferrer" : undefined} class="text-ink-2 no-underline hover:text-brand-700">
+                  {l.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))
+    }
+  </div>
+
+  <p class="mt-10 max-w-[42rem] text-sm leading-relaxed text-ink-3">{WORK_NOTE}</p>
+
+  <div class="mt-6 flex flex-wrap justify-between gap-3 border-t border-line pt-4 text-sm text-ink-3">
+    <span>© {year} {SITE.name}</span>
+    <a href="/" class="no-underline hover:text-brand-700">{SITE.site}</a>
+  </div>
+
+  <picture class="art" aria-hidden="true">
+    <source media="(max-width: 40rem)" type="image/avif" srcset={srcset("mobile", MOBILE, "avif")} sizes="100vw" width="1254" height="1254" />
+    <source media="(max-width: 40rem)" type="image/webp" srcset={srcset("mobile", MOBILE, "webp")} sizes="100vw" width="1254" height="1254" />
+    <source media="(max-width: 40rem)" srcset="/images/footer/mosaic-mobile.jpg" width="1254" height="1254" />
+    <source type="image/avif" srcset={srcset("desktop", DESKTOP, "avif")} sizes={SIZES} width="1774" height="887" />
+    <source type="image/webp" srcset={srcset("desktop", DESKTOP, "webp")} sizes={SIZES} width="1774" height="887" />
+    <img src="/images/footer/mosaic-desktop.jpg" width="1774" height="887" alt="" loading="lazy" decoding="async" />
+  </picture>
+</footer>
+
+<style>
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: clamp(2.5rem, 6vw, 6rem);
+    row-gap: 2rem;
+  }
+
+  /* The print runs to the sheet's edges and is the sheet's last thing: no paper below it. */
+  .art {
+    display: block;
+    margin: 1rem calc(-1 * var(--sheet-px, 0px)) calc(-1 * var(--sheet-pb, 0px));
+  }
+  /* The print's paper is a shade off white (#fafaf8): lifted to the sheet's white, the hills sit
+     straight on the page, and the top fades in over the sky so no edge is left. */
+  .art img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1774 / 887;
+    filter: brightness(1.025);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 2%, #000 15%);
+    mask-image: linear-gradient(to bottom, transparent 2%, #000 15%);
+  }
+
+  @media (max-width: 40rem) {
+    .top {
+      grid-template-columns: 1fr 1fr;
+    }
+    .identity {
+      grid-column: 1 / -1;
+    }
+    .art img {
+      aspect-ratio: 1254 / 1254;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 3%, #000 20%);
+      mask-image: linear-gradient(to bottom, transparent 3%, #000 20%);
+    }
+  }
+</style>
+
+<script>
+  // While the print is on screen, the rail's halftone steps back: one texture at a time at the foot of the page.
+  const art = document.querySelector(".site-footer .art");
+  const dots = document.querySelector(".halftone");
+  if (art && dots && "IntersectionObserver" in window) {
+    new IntersectionObserver(([entry]) => dots.classList.toggle("is-resting", entry?.isIntersecting ?? false), {
+      threshold: 0.1,
+    }).observe(art);
+  }
+</script>

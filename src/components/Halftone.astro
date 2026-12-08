@@ -12,6 +12,11 @@
 <style>
   .halftone {
     display: none;
+    transition: opacity 600ms var(--ease-out);
+  }
+  /* Set by the footer while its print is on screen. */
+  .halftone.is-resting {
+    opacity: 0;
   }
   @media (min-width: 64rem) {
     .halftone {
