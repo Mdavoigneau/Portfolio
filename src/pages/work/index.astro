@@ -24,7 +24,7 @@ const jsonLd = {
 };
 ---
 
-<Desk title={title} description={description} path="/work/" jsonLd={jsonLd} back={{ href: "/", label: "Back to the brief" }}>
+<Desk title={title} description={description} path="/work/" markdown="/work.md" jsonLd={jsonLd} back={{ href: "/", label: "Back to the brief" }}>
   <div slot="rail" class="mt-8 lg:mt-12">
     <label for="filter" class="block text-[0.9375rem] font-semibold text-ink">Filter the register</label>
     <input id="filter" type="search" class="field mt-2.5" placeholder="A word: agent, SQLite, audit" autocomplete="off" />

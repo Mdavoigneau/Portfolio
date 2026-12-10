@@ -8,15 +8,20 @@ upload_source_maps = true
 [build]
 command = "npm run build"
 
-# Files in ./dist are matched first. The Worker (worker/index.ts) only sees /api/* and
-# requests that matched no file, which it hands back so the site's 404 page is served.
-# run_worker_first is needed for /api/*: without it a browser navigation to an /api/ URL
-# is answered with the 404 page and never reaches the Worker.
+# Files in ./dist are matched first, except on the paths in run_worker_first, which reach the
+# Worker (worker/index.ts) before any file. The Worker also sees requests that matched no
+# file, and hands them back so the site's 404 page is served.
+#   /api/*                  without it a browser navigation to an /api/ URL is answered with
+#                           the 404 page and never reaches the Worker
+#   /, /work/*, /resume     the pages: a request whose Accept header asks for text/markdown
+#                           gets the page's Markdown twin (worker/markdown.ts). A new page
+#                           outside these paths needs adding here, or it only answers in HTML.
+# Scripts, styles, images and fonts never run the Worker.
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "404-page"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/", "/work/*", "/resume"]
 
 # The daily token counter: one SQLite-backed Durable Object (worker/budget.ts).
 [[durable_objects.bindings]]

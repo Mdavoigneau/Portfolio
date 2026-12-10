@@ -25,10 +25,11 @@ working miniature on synthetic data.
 - **Static pages** (Astro 7). The brief (`/`), the register (`/work/`) and one page per
   system (`/work/<id>/`) are prerendered to HTML. React is used only for islands: the ask
   boxes, the brief that reprints when someone asks, and the miniatures, each its own lazy chunk.
-- **One Worker** (`worker/`). It answers `POST /api/ask` and nothing else; every other
-  request is a static file. See "The agent" below.
-- **Readable without a browser.** Every page has a Markdown twin (`/index.md`,
-  `/work/<id>.md`, `/resume.md`), plus `/llms.txt`, `/ledger.json`, a sitemap and schema.org data. People,
+- **One Worker** (`worker/`). It answers `POST /api/ask`, and hands a page's Markdown twin to
+  a request that asks for Markdown; every other request is a static file. See "The agent" below.
+- **Readable without a browser.** Every page has a Markdown twin (`/index.md`, `/work.md`,
+  `/work/<id>.md`, `/resume.md`), and every page's own URL answers with it when the `Accept`
+  header asks for `text/markdown`. Plus `/llms.txt`, `/ledger.json`, a sitemap and schema.org data. People,
   crawlers and agents are served the same facts in different formats, never different facts.
 - **Tailwind CSS v4** (CSS-first `@theme` tokens in `src/styles/global.css`), **Radix**
   primitives, **d3-scale / d3-shape** for the miniatures' chart geometry (raw SVG by hand),

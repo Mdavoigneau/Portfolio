@@ -31,6 +31,9 @@ const FAKE_KEY = "sk-test-not-a-real-key";
 const FAKE_TURNSTILE_SECRET = "test-turnstile-secret";
 const LIMITS = { briefChars: 6000, questionChars: 600, reader: 120, headline: 240, answer: 600, followup: 110, quoteMax: 180, arg: 120 };
 const EM_DASH = String.fromCharCode(0x2014);
+/** The content signal the site declares, read from its one source so the test cannot drift from it. */
+const CONTENT_SIGNAL = readFileSync(join(root, "src/lib/site.ts"), "utf8").match(/CONTENT_SIGNAL = "([^"]+)"/)?.[1];
+const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 
 /* ── plumbing ──────────────────────────────────────────────────────────────── */
 
@@ -252,6 +255,7 @@ const ITEMS = {
   7: "Turnstile: 403 without a valid token; no secret outside development is offline no_challenge",
   8: "upstream 500, timeout and unusable output fall back offline; the reservation is released",
   9: "a path that is no file and not /api/* gets the 404 page with status 404",
+  MD: "Markdown for agents: Accept: text/markdown gets a page's twin at its own URL; HTML stays the default",
   RL: "rate limit: more than 8 a minute from one client is 429",
   X: "extras: origin allow-list, preset shortcut, concurrency, nothing logged",
 };
@@ -450,7 +454,88 @@ async function noKey() {
     assert.equal((await post(w.base, { kind: "brief", text: "an AI engineer for a finance team" }, { ip })).status, 200);
   });
 
+  await markdownForAgents(w);
   await w.stop();
+}
+
+const page = (base, path, accept, { method = "GET", headers = {} } = {}) =>
+  request(method, `${base}${path}`, { headers: accept === undefined ? headers : { Accept: accept, ...headers } });
+
+/** A Markdown answer: the twin's text at the page's URL, with the headers an agent reads. */
+function isMarkdown(r, fixture, twin) {
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.headers["content-type"], "text/markdown; charset=utf-8");
+  assert.match(r.text, fixture);
+  assert.equal(r.headers["content-location"], twin);
+  assert.equal(r.headers.vary, "Accept");
+  assert.equal(r.headers["content-signal"], CONTENT_SIGNAL);
+  assert.equal(r.headers["x-markdown-tokens"], String(Math.ceil(r.text.length / 4)));
+}
+const isHome = (r, note) => {
+  assert.equal(r.status, 200, note);
+  assert.match(r.headers["content-type"], /^text\/html/, note);
+  assert.match(r.text, /data-fixture="home"/, note);
+  assert.equal(r.headers.vary, "Accept", note);
+};
+
+async function markdownForAgents(w) {
+  current = "markdown for agents";
+  assert.ok(CONTENT_SIGNAL, "no CONTENT_SIGNAL in src/lib/site.ts");
+
+  await check("MD", "Accept: text/markdown gets the twin at the page's own URL, slash or not", async () => {
+    isMarkdown(await page(w.base, "/", "text/markdown"), /^# Fixture home in Markdown/, "/index.md");
+    isMarkdown(await page(w.base, "/work/", "text/markdown"), /^# Fixture register in Markdown/, "/work.md");
+    isMarkdown(await page(w.base, "/work/sample/", "text/markdown"), /^# Fixture sample in Markdown/, "/work/sample.md");
+    isMarkdown(await page(w.base, "/work/sample", "text/markdown"), /^# Fixture sample in Markdown/, "/work/sample.md");
+    isMarkdown(await page(w.base, "/resume", "text/markdown"), /^# Fixture résumé in Markdown/, "/resume.md");
+  });
+  await check("MD", "HTML stays the default: a browser, curl, text/* and no Accept at all", async () => {
+    for (const accept of [BROWSER_ACCEPT, "*/*", "text/*", undefined]) isHome(await page(w.base, "/", accept), String(accept));
+    const sample = await page(w.base, "/work/sample/", BROWSER_ACCEPT);
+    assert.match(sample.text, /data-fixture="sample"/);
+  });
+  await check("MD", "weights decide: Markdown only when it is wanted at least as much as HTML", async () => {
+    for (const accept of ["text/markdown, text/html;q=0.9", "text/html;q=0.5, text/markdown", "text/html, text/markdown", "TEXT/Markdown"]) {
+      isMarkdown(await page(w.base, "/", accept), /^# Fixture home in Markdown/, "/index.md");
+    }
+    for (const accept of ["text/html, text/markdown;q=0.5", "text/markdown;q=0, text/html", "text/markdown;q=0", "text/markdown;q=oops"]) {
+      isHome(await page(w.base, "/", accept), accept);
+    }
+  });
+  await check("MD", "a page with no twin gets its HTML, and a missing page the 404 page", async () => {
+    const plain = await page(w.base, "/work/plain/", "text/markdown");
+    assert.equal(plain.status, 200);
+    assert.match(plain.text, /data-fixture="plain"/);
+    const missing = await page(w.base, "/work/nope/", "text/markdown");
+    assert.equal(missing.status, 404);
+    assert.match(missing.text, /data-fixture="not-found"/);
+  });
+  await check("MD", "HEAD has the Markdown headers and no body; the twin's ETag earns a 304, the page's does not mix", async () => {
+    const head = await page(w.base, "/", "text/markdown", { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers["content-type"], "text/markdown; charset=utf-8");
+    assert.ok(Number(head.headers["x-markdown-tokens"]) > 0);
+    assert.equal(head.text, "");
+    const first = await page(w.base, "/", "text/markdown");
+    assert.ok(first.headers.etag, "the Markdown answer has no ETag");
+    assert.equal((await page(w.base, "/", "text/markdown", { headers: { "If-None-Match": first.headers.etag } })).status, 304);
+    isHome(await page(w.base, "/", BROWSER_ACCEPT, { headers: { "If-None-Match": first.headers.etag } }), "HTML with the twin's ETag");
+  });
+  await check("MD", "the API and the twins' own URLs are untouched", async () => {
+    const api = await request("GET", `${w.base}/api/health`, { headers: { Accept: "text/markdown", "CF-Connecting-IP": freshIp() } });
+    assert.equal(api.status, 200);
+    assert.match(api.headers["content-type"], /^application\/json/);
+    const twin = await page(w.base, "/work/sample.md", "*/*");
+    assert.equal(twin.status, 200);
+    assert.match(twin.text, /^# Fixture sample in Markdown/);
+    assert.equal(twin.headers["content-location"], undefined);
+    assert.equal(twin.headers["x-markdown-tokens"], undefined);
+  });
+  await check("MD", "each Markdown answer logs its path, status and token count, nothing else", async () => {
+    const lines = w.output().split("\n").filter((l) => l.includes('"event":"markdown"'));
+    assert.ok(lines.length > 0, "no markdown line in the log");
+    for (const line of lines) assert.match(line, /\{"event":"markdown","path":"\/[a-z/]*","status":200,"tokens":\d+\}/);
+  });
 }
 
 async function withModel() {

@@ -10,7 +10,7 @@ import {
 } from "./projects";
 import { METRICS, SITE } from "./site";
 import { ABOUT, ABOUT_LEAD, CAPABILITIES, DEGREES, EDUCATION_NOTE, FACTS, HEADLINE, LEAD, WORK_NOTE } from "./about";
-import { DEMO_INFO, DEMO_PAGES } from "./demos";
+import { DEMO_INFO, DEMO_PAGES, hasAnyDemo } from "./demos";
 
 /**
  * The site as plain text. One set of renderers feeds the Markdown twins (/index.md,
@@ -74,14 +74,17 @@ export function entryMarkdown(p: DatedProject): string {
     .join("\n");
 }
 
+/** An entry's headline figure and where it came from, as a sentence to follow its summary. */
+function headline(p: DatedProject): string {
+  const head = p.metrics[0];
+  return head ? ` ${head.label}, ${PROVENANCE_LABEL[head.provenance].toLowerCase()}.` : "";
+}
+
 function ledgerList(link: (p: DatedProject) => string): string[] {
   const out: string[] = [];
   for (const lane of LANE_TOTALS) {
     out.push(`### ${lane.title}`, "");
-    for (const p of lane.entries) {
-      const head = p.metrics[0];
-      out.push(`- [${p.title}](${link(p)}): ${p.summary}${head ? ` ${head.label}, ${PROVENANCE_LABEL[head.provenance].toLowerCase()}.` : ""}`);
-    }
+    for (const p of lane.entries) out.push(`- [${p.title}](${link(p)}): ${p.summary}${headline(p)}`);
     out.push("");
   }
   return out;
@@ -138,6 +141,34 @@ export function siteMarkdown(): string {
   ].join("\n");
 }
 
+/** /work.md: the register, lane by lane, with what its page shows for each system. */
+export function registerMarkdown(): string {
+  const inProduction = LEDGER.filter((p) => p.status === "prod").length;
+  const hours = (n: number) => Math.round(n).toLocaleString("en-AU");
+  const out = [
+    `# All ${LEDGER.length} systems, by what they do`,
+    "",
+    `Built end to end, ${inProduction} of them in production. Each figure says where it came from.`,
+    "",
+  ];
+  for (const lane of LANE_TOTALS) {
+    const totals = [
+      `${lane.entries.length} systems`,
+      lane.teamHours > 0 ? `${hours(lane.teamHours)} hrs a month reported by the teams` : null,
+      lane.selfHours > 0 ? `${hours(lane.selfHours)} hrs a month by my own estimate` : null,
+    ].filter((s): s is string => s !== null);
+    out.push(`## ${lane.title}`, "", `${lane.blurb.charAt(0).toUpperCase()}${lane.blurb.slice(1)}. ${totals.join(", ")}.`, "");
+    for (const p of lane.entries) {
+      const when = `${plain(STATUS_LABEL[p.status])}, ${DATE_VERB[p.status].toLowerCase()} ${formatProjectMonth(p.date)}.`;
+      const miniature = hasAnyDemo(p.id) ? " Has a working miniature." : "";
+      out.push(`- [${p.title}](${url(entryMarkdownPath(p.id))}): ${p.summary}${headline(p)} ${when}${miniature}`);
+    }
+    out.push("");
+  }
+  out.push(`The whole site in one file: ${url("/index.md")}. The ledger as JSON: ${url("/ledger.json")}.`, "");
+  return out.join("\n");
+}
+
 /** /llms.txt, in the llmstxt.org shape: a title, a summary, then sections of links. */
 export function llmsTxt(): string {
   return [
@@ -145,7 +176,7 @@ export function llmsTxt(): string {
     "",
     `> ${SITE.role} in ${SITE.location}. ${HEADLINE} This site is a ledger of ${LEDGER.length} systems, each with its own page; every impact figure says whether the team using the tool reported it or it is the author's own estimate.`,
     "",
-    "Every page has a Markdown twin: add `.md` to a system's URL without the trailing slash. The employer behind most entries is deliberately unnamed, and no client data appears anywhere.",
+    "Every page has a Markdown twin: add `.md` to its URL without the trailing slash (the home page's is /index.md). Any page also answers in Markdown when asked with `Accept: text/markdown`. The employer behind most entries is deliberately unnamed, and no client data appears anywhere.",
     "",
     "## Start here",
     "",
@@ -159,7 +190,7 @@ export function llmsTxt(): string {
     "",
     "## Optional",
     "",
-    `- [The register, grouped by kind of work](${url("/work/")})`,
+    `- [The register, grouped by kind of work](${url("/work.md")})`,
     `- [Source of this site](${SITE.github})`,
     "",
   ].join("\n");

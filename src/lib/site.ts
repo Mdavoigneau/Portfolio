@@ -20,6 +20,17 @@ export const SITE = {
  */
 export const TURNSTILE_SITE_KEY = "0x4AAAAAAGjsXusOCRDgIcd2";
 
+/**
+ * What the pages may be used for once fetched (https://contentsignals.org/): a search index
+ * (search), AI answers that read a page when someone asks a question (ai-input), and training
+ * models (ai-train). Sent in robots.txt and with every page served as Markdown.
+ *
+ * Search and AI answers are yes: the site exists to be found, by AI tools as much as by search
+ * engines. Training is no: a trained model gives no credit or link back, and keeps old details
+ * after a page changes. It states a preference and blocks nothing.
+ */
+export const CONTENT_SIGNAL = "ai-train=no, search=yes, ai-input=yes";
+
 export interface Metric {
   value: string;
   label: string;
