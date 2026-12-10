@@ -39,7 +39,9 @@ working miniature on synthetic data.
   the build stops if the description no longer matches `ledger.json` or the rate limit in
   `wrangler.toml`. The home page names the catalog, the description, the docs, `/llms.txt`
   and its own Markdown and JSON in `Link` headers (RFC 8288), so an agent finds them without
-  reading the HTML.
+  reading the HTML. `/auth.md` tells agents that nothing needs registration or credentials,
+  what is open to them, and that `/api/ask` is for the site's own pages. There is no sign-in,
+  so the site publishes no OAuth metadata.
 - **Tailwind CSS v4** (CSS-first `@theme` tokens in `src/styles/global.css`), **Radix**
   primitives, **d3-scale / d3-shape** for the miniatures' chart geometry (raw SVG by hand),
   **lucide-react** for icons. TypeScript is strict, with `noUncheckedIndexedAccess` and

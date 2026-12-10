@@ -1,6 +1,6 @@
 import { ASK_ENDPOINT, ASK_ERRORS, HEALTH_ENDPOINT, LIMITS, OFFLINE_REASONS } from "./agent-contract";
 import { LANES, LEDGER, PROVENANCE_LABEL, STATUS_LABEL } from "./projects";
-import { SITE } from "./site";
+import { CONTENT_SIGNAL, SITE } from "./site";
 
 /**
  * The site's APIs, described three ways from this file and the contract (agent-contract.ts), so
@@ -11,6 +11,9 @@ import { SITE } from "./site";
  *   /openapi.json              OpenAPI 3.1, for machines (src/pages/openapi.json.ts)
  *   /api.md                    the same in plain words (src/pages/api.md.ts)
  *
+ * And /auth.md (src/pages/auth.md.ts), which tells an agent that nothing here needs
+ * registration or credentials, and that /api/ask is not for agents.
+ *
  * The build stops when the description no longer matches ledger.json or wrangler.toml
  * (descriptionProblems, at the end).
  */
@@ -20,6 +23,7 @@ export const API_CATALOG_PATH = "/.well-known/api-catalog";
 export const API_CATALOG_TYPE = 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
 export const OPENAPI_PATH = "/openapi.json";
 export const API_DOCS_PATH = "/api.md";
+export const AUTH_MD_PATH = "/auth.md";
 const LEDGER_JSON_PATH = "/ledger.json";
 /** Per client address, on /api/ask and, counted apart, on /api/health. [[ratelimits]] in wrangler.toml sets it. */
 const REQUESTS_PER_MINUTE = 8;
@@ -274,7 +278,7 @@ export function apiMarkdown(): string {
   return [
     `# The ${SITE.site} API`,
     "",
-    `A public JSON file, and the agent behind this site's ask boxes with its status. The same in OpenAPI 3.1 is ${url(OPENAPI_PATH)}, and the API catalog at ${url(API_CATALOG_PATH)} (RFC 9727) links to both.`,
+    `A public JSON file, and the agent behind this site's ask boxes with its status. The same in OpenAPI 3.1 is ${url(OPENAPI_PATH)}, and the API catalog at ${url(API_CATALOG_PATH)} (RFC 9727) links to both. Nothing here needs a key or registration: ${url(AUTH_MD_PATH)} says what is open to agents.`,
     "",
     `## The ledger: GET ${LEDGER_JSON_PATH}`,
     "",
@@ -306,6 +310,49 @@ export function apiMarkdown(): string {
     "```sh",
     `curl ${url(HEALTH_ENDPOINT)}`,
     "```",
+    "",
+  ].join("\n");
+}
+
+/**
+ * /auth.md (https://workos.com/auth-md): how an agent registers here, which it never needs to.
+ * Nothing on the site sits behind a sign-in, so there is no OAuth server or protected resource
+ * metadata to point to. The page is self-contained instead: who it is for, that there is no
+ * registration, what is open, what is not for agents, and that no credential is used.
+ */
+export function authMarkdown(): string {
+  return [
+    `# ${SITE.site} auth.md`,
+    "",
+    "You are an agent. This site needs no registration and issues no credentials. Everything an agent can use here is public and read-only, so read it without signing in.",
+    "",
+    "## Who this is for",
+    "",
+    `Any agent reading ${SITE.site}, the portfolio of ${SITE.name}, ${SITE.role} in ${SITE.location}, whether it works for a person or on its own.`,
+    "",
+    "## Registration",
+    "",
+    "None. There is no account to create, no identity to assert and no token to exchange: this site has no OAuth authorization server, no protected resource metadata and no registration endpoint. Don't try to register.",
+    "",
+    "## What you can read without credentials",
+    "",
+    `- ${url("/llms.txt")}: every page, with a line on each`,
+    `- ${url(LEDGER_JSON_PATH)}: every system as data, with its figures and where each figure came from`,
+    "- Any page as Markdown: add `.md` to its URL without the trailing slash, or ask for it with `Accept: text/markdown`",
+    `- ${url(API_CATALOG_PATH)}, ${url(OPENAPI_PATH)} and ${url(API_DOCS_PATH)}: the APIs, described for machines and in plain words`,
+    `- ${url(HEALTH_ENDPOINT)}: the agent's status, ${REQUESTS_PER_MINUTE} requests a minute per client`,
+    "",
+    "## What is not for agents",
+    "",
+    `POST ${url(ASK_ENDPOINT)} is the agent behind the ask boxes. ${AGENT_LIMITS} No credential opens it to an agent. Read ${url(LEDGER_JSON_PATH)} or the Markdown pages instead: they hold everything it answers from.`,
+    "",
+    "## Credentials",
+    "",
+    "None are issued and none are needed. Don't send keys or tokens: an Authorization header is ignored.",
+    "",
+    "## Using what you read",
+    "",
+    `Answering a question with these pages, or finding them in search, is welcome. Training a model on them is not: robots.txt says \`Content-Signal: ${CONTENT_SIGNAL}\`. When you quote a figure, say where it came from: the ledger gives the source of each one.`,
     "",
   ].join("\n");
 }
