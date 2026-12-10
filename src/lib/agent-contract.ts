@@ -9,6 +9,7 @@
  */
 
 export const ASK_ENDPOINT = "/api/ask";
+export const HEALTH_ENDPOINT = "/api/health";
 
 export const LIMITS = {
   /** "Who's reading?" on the home page; long enough for a pasted job ad */
@@ -27,6 +28,8 @@ export const LIMITS = {
   maxRelated: 3,
   /** one argument of a tool call */
   argChars: 120,
+  /** a Turnstile token: the widget's documented maximum */
+  tokenChars: 2048,
 } as const;
 
 export type AskRequest =
@@ -74,6 +77,10 @@ export interface ProjectAnswer {
 
 export type Answer = BriefAnswer | ProjectAnswer;
 
+/** Why the model was not used. Listed as values, not only as a type, so /openapi.json can name them. */
+export const OFFLINE_REASONS = ["no_key", "no_challenge", "budget_spent", "upstream_failed"] as const;
+export type OfflineReason = (typeof OFFLINE_REASONS)[number];
+
 export interface AskMeta {
   /**
    * "offline": the answer is the keyword matcher's (or a hand-written starter), not a model's.
@@ -82,7 +89,7 @@ export interface AskMeta {
    */
   mode: "model" | "offline";
   /** why the model was not used, when it was not */
-  reason?: "no_key" | "no_challenge" | "budget_spent" | "upstream_failed";
+  reason?: OfflineReason;
   model: string | null;
   /** tokens this answer cost */
   tokens: number;
@@ -93,7 +100,8 @@ export interface AskMeta {
   resetsAt: string;
 }
 
-export type AskError = "bad_request" | "rate_limited" | "challenge_failed" | "upstream_error";
+export const ASK_ERRORS = ["bad_request", "rate_limited", "challenge_failed", "upstream_error"] as const;
+export type AskError = (typeof ASK_ERRORS)[number];
 
 export type AskResponse =
   | { ok: true; answer: Answer; meta: AskMeta }

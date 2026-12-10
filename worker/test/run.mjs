@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -33,6 +33,11 @@ const LIMITS = { briefChars: 6000, questionChars: 600, reader: 120, headline: 24
 const EM_DASH = String.fromCharCode(0x2014);
 /** The content signal the site declares, read from its one source so the test cannot drift from it. */
 const CONTENT_SIGNAL = readFileSync(join(root, "src/lib/site.ts"), "utf8").match(/CONTENT_SIGNAL = "([^"]+)"/)?.[1];
+/** The site's address, the same way: the API catalog's links are absolute. */
+const SITE_URL = readFileSync(join(root, "src/lib/site.ts"), "utf8").match(/\burl: "(https:[^"]+)"/)?.[1];
+/** RFC 9727, section 4.2: the media type, with the profile that marks a Linkset as an API catalog. */
+const CATALOG = "/.well-known/api-catalog";
+const CATALOG_TYPE = 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
 const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 
 /* ── plumbing ──────────────────────────────────────────────────────────────── */
@@ -256,6 +261,7 @@ const ITEMS = {
   8: "upstream 500, timeout and unusable output fall back offline; the reservation is released",
   9: "a path that is no file and not /api/* gets the 404 page with status 404",
   MD: "Markdown for agents: Accept: text/markdown gets a page's twin at its own URL; HTML stays the default",
+  AC: "API catalog: /.well-known/api-catalog is an RFC 9727 Linkset; each API links to its description and docs",
   RL: "rate limit: more than 8 a minute from one client is 429",
   X: "extras: origin allow-list, preset shortcut, concurrency, nothing logged",
 };
@@ -455,6 +461,7 @@ async function noKey() {
   });
 
   await markdownForAgents(w);
+  await apiCatalogTests(w);
   await w.stop();
 }
 
@@ -535,6 +542,72 @@ async function markdownForAgents(w) {
     const lines = w.output().split("\n").filter((l) => l.includes('"event":"markdown"'));
     assert.ok(lines.length > 0, "no markdown line in the log");
     for (const line of lines) assert.match(line, /\{"event":"markdown","path":"\/[a-z/]*","status":200,"tokens":\d+\}/);
+  });
+}
+
+async function apiCatalogTests(w) {
+  current = "api catalog";
+  assert.ok(SITE_URL, "no url in src/lib/site.ts");
+  const link = `<${SITE_URL}${CATALOG}>; rel="api-catalog"`;
+  const catalog = (await page(w.base, CATALOG, "application/linkset+json")).json;
+
+  await check("AC", "GET is 200 with the Linkset type and its profile, and a Link to itself", async () => {
+    const r = await page(w.base, CATALOG, "application/linkset+json");
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.headers["content-type"], CATALOG_TYPE);
+    assert.equal(r.headers.link, link);
+    assert.equal(r.headers["cache-control"], "public, max-age=3600");
+    assert.equal(r.headers["access-control-allow-origin"], "*");
+    assert.equal(r.headers["x-content-type-options"], "nosniff");
+  });
+  await check("AC", "HEAD has the same headers, the api-catalog Link among them, and no body", async () => {
+    const head = await page(w.base, CATALOG, undefined, { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(head.headers["content-type"], CATALOG_TYPE);
+    assert.equal(head.headers.link, link);
+    assert.equal(head.text, "");
+  });
+  await check("AC", "every API has an anchor, an OpenAPI description and docs; the agent has its status too", async () => {
+    const { linkset } = catalog;
+    assert.ok(Array.isArray(linkset) && linkset.length > 0, "no linkset array");
+    for (const entry of linkset) {
+      assert.match(entry.anchor, /^https:\/\//);
+      for (const rel of ["service-desc", "service-doc"]) {
+        assert.ok(Array.isArray(entry[rel]) && entry[rel].length > 0, `${entry.anchor} has no ${rel}`);
+        for (const target of entry[rel]) assert.match(target.href, /^https:\/\//);
+      }
+    }
+    const at = (path) => linkset.find((e) => e.anchor === `${SITE_URL}${path}`);
+    assert.deepEqual(linkset.map((e) => e.anchor).sort(), [`${SITE_URL}/api/ask`, `${SITE_URL}/ledger.json`]);
+    for (const path of ["/ledger.json", "/api/ask"]) {
+      assert.deepEqual(at(path)["service-desc"], [{ href: `${SITE_URL}/openapi.json`, type: "application/json" }]);
+      assert.deepEqual(at(path)["service-doc"], [{ href: `${SITE_URL}/api.md`, type: "text/markdown" }]);
+    }
+    assert.deepEqual(at("/api/ask").status, [{ href: `${SITE_URL}/api/health`, type: "application/json" }]);
+    assert.equal(at("/ledger.json").status, undefined);
+  });
+  await check("AC", "each link leads somewhere: a file the build writes, or the Worker's own endpoint", async () => {
+    const hrefs = catalog.linkset.flatMap((e) => [e.anchor, ...["service-desc", "service-doc", "status"].flatMap((rel) => (e[rel] ?? []).map((t) => t.href))]);
+    for (const path of new Set(hrefs.map((h) => new URL(h).pathname))) {
+      if (path.startsWith("/api/")) continue;
+      assert.ok(existsSync(join(root, "src/pages", `${path}.ts`)), `nothing in src/pages builds ${path}`);
+    }
+    const status = await request("GET", `${w.base}/api/health`, { headers: { "CF-Connecting-IP": freshIp() } });
+    assert.equal(status.status, 200);
+    assert.equal(status.json.ok, true);
+  });
+  await check("AC", "the Accept header changes nothing, and other methods are 405", async () => {
+    for (const accept of ["text/markdown", BROWSER_ACCEPT, "application/json", undefined]) {
+      const r = await page(w.base, CATALOG, accept);
+      assert.equal(r.status, 200, String(accept));
+      assert.equal(r.headers["content-type"], CATALOG_TYPE, String(accept));
+      assert.deepEqual(r.json, catalog, String(accept));
+    }
+    for (const method of ["POST", "PUT", "DELETE"]) {
+      const r = await request(method, `${w.base}${CATALOG}`);
+      isRefused(r, 405, "bad_request");
+      assert.equal(r.headers.allow, "GET, HEAD");
+    }
   });
 }
 

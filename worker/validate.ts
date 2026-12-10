@@ -11,7 +11,7 @@ import { INVISIBLE_KEEP_LINES } from "./text";
 /** Far above any valid request: 6,000 characters of text is at most 36 KB once JSON-escaped. */
 const MAX_BODY_BYTES = 64 * 1024;
 /** Turnstile's documented maximum token length. */
-const MAX_TOKEN_CHARS = 2048;
+const MAX_TOKEN_CHARS = LIMITS.tokenChars;
 
 export type ParsedAsk =
   | { ok: true; ask: AskRequest }

@@ -17,7 +17,7 @@
 /images/*
   Cache-Control: public, max-age=604800
 
-# The machine-readable twins: fresh within the hour, and open to any reader
+# The machine-readable files: fresh within the hour, and open to any reader
 /*.md
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *
@@ -25,5 +25,8 @@
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *
 /ledger.json
+  Cache-Control: public, max-age=3600
+  Access-Control-Allow-Origin: *
+/openapi.json
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *

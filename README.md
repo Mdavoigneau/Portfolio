@@ -25,12 +25,19 @@ working miniature on synthetic data.
 - **Static pages** (Astro 7). The brief (`/`), the register (`/work/`) and one page per
   system (`/work/<id>/`) are prerendered to HTML. React is used only for islands: the ask
   boxes, the brief that reprints when someone asks, and the miniatures, each its own lazy chunk.
-- **One Worker** (`worker/`). It answers `POST /api/ask`, and hands a page's Markdown twin to
-  a request that asks for Markdown; every other request is a static file. See "The agent" below.
+- **One Worker** (`worker/`). It answers `POST /api/ask`, hands a page's Markdown twin to a
+  request that asks for Markdown, and serves the API catalog; every other request is a static
+  file. See "The agent" below.
 - **Readable without a browser.** Every page has a Markdown twin (`/index.md`, `/work.md`,
   `/work/<id>.md`, `/resume.md`), and every page's own URL answers with it when the `Accept`
   header asks for `text/markdown`. Plus `/llms.txt`, `/ledger.json`, a sitemap and schema.org data. People,
   crawlers and agents are served the same facts in different formats, never different facts.
+- **Its APIs described.** `/.well-known/api-catalog` (RFC 9727) lists `/ledger.json` and the
+  agent, and links to their description in OpenAPI 3.1 (`/openapi.json`), their docs in plain
+  words (`/api.md`) and the agent's status (`/api/health`). The catalog, the description and
+  the docs are all written from `src/lib/api-description.ts` and the agent's contract, and
+  the build stops if the description no longer matches `ledger.json` or the rate limit in
+  `wrangler.toml`.
 - **Tailwind CSS v4** (CSS-first `@theme` tokens in `src/styles/global.css`), **Radix**
   primitives, **d3-scale / d3-shape** for the miniatures' chart geometry (raw SVG by hand),
   **lucide-react** for icons. TypeScript is strict, with `noUncheckedIndexedAccess` and

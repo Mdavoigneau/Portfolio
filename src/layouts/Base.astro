@@ -40,6 +40,8 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, "\\u003c") : null;
     {markdown && <link rel="alternate" type="text/markdown" href={markdown} title="This page as Markdown" />}
     <link rel="alternate" type="application/json" href="/ledger.json" title="The whole ledger as JSON" />
     <link rel="help" type="text/plain" href="/llms.txt" title="llms.txt" />
+    <!-- Where the site's APIs are listed, with their description and docs (RFC 9727). -->
+    <link rel="api-catalog" type="application/linkset+json" href="/.well-known/api-catalog" title="API catalog" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={SITE.name} />

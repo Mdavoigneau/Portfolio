@@ -9,6 +9,7 @@ import {
   type DatedProject,
 } from "./projects";
 import { METRICS, SITE } from "./site";
+import { API_DOCS_PATH, OPENAPI_PATH } from "./api-description";
 import { ABOUT, ABOUT_LEAD, CAPABILITIES, DEGREES, EDUCATION_NOTE, FACTS, HEADLINE, LEAD, WORK_NOTE } from "./about";
 import { DEMO_INFO, DEMO_PAGES, hasAnyDemo } from "./demos";
 
@@ -191,6 +192,7 @@ export function llmsTxt(): string {
     "## Optional",
     "",
     `- [The register, grouped by kind of work](${url("/work.md")})`,
+    `- [The site's API](${url(API_DOCS_PATH)}): the ledger as JSON, and the agent behind the ask boxes, in plain words; the same in OpenAPI 3.1 at ${url(OPENAPI_PATH)}`,
     `- [Source of this site](${SITE.github})`,
     "",
   ].join("\n");
