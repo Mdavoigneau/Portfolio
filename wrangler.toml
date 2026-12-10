@@ -16,6 +16,7 @@ command = "npm run build"
 #   /, /work/*, /resume     the pages: a request whose Accept header asks for text/markdown
 #                           gets the page's Markdown twin (worker/markdown.ts). A new page
 #                           outside these paths needs adding here, or it only answers in HTML.
+#                           The home page's answer also carries Link headers (worker/links.ts).
 #   /.well-known/api-catalog  the RFC 9727 API catalog, which the Worker writes (worker/catalog.ts)
 #                           with its own media type, and with a Link header on HEAD
 # Scripts, styles, images and fonts never run the Worker.

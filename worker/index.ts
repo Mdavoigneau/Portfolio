@@ -19,7 +19,8 @@ import { servePage } from "./markdown";
  *                      the APIs above and /ledger.json, as an RFC 9727 catalog that links to
  *                      their description and docs (worker/catalog.ts); HEAD too
  *   a page             its Markdown twin when the Accept header asks for text/markdown,
- *                      otherwise the page itself (worker/markdown.ts)
+ *                      otherwise the page itself (worker/markdown.ts). The home page also
+ *                      names the machine-readable files in Link headers (worker/links.ts).
  *   anything else      handed back to the assets, which serve the site's 404 page
  *
  * Local dev:   npx wrangler dev            (copy .dev.vars.example to .dev.vars first)

@@ -37,7 +37,9 @@ working miniature on synthetic data.
   words (`/api.md`) and the agent's status (`/api/health`). The catalog, the description and
   the docs are all written from `src/lib/api-description.ts` and the agent's contract, and
   the build stops if the description no longer matches `ledger.json` or the rate limit in
-  `wrangler.toml`.
+  `wrangler.toml`. The home page names the catalog, the description, the docs, `/llms.txt`
+  and its own Markdown and JSON in `Link` headers (RFC 8288), so an agent finds them without
+  reading the HTML.
 - **Tailwind CSS v4** (CSS-first `@theme` tokens in `src/styles/global.css`), **Radix**
   primitives, **d3-scale / d3-shape** for the miniatures' chart geometry (raw SVG by hand),
   **lucide-react** for icons. TypeScript is strict, with `noUncheckedIndexedAccess` and

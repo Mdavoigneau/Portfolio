@@ -1,6 +1,7 @@
 import { CONTENT_SIGNAL } from "../src/lib/site";
 import type { AppEnv } from "./env";
 import { log } from "./http";
+import { HOME_LINKS } from "./links";
 
 /**
  * Markdown for agents. Every page has a Markdown twin built beside it (/index.md for the home
@@ -119,16 +120,21 @@ async function markdownTwin(request: Request, env: AppEnv, twin: string): Promis
   return new Response(request.method === "HEAD" ? null : text, { status: 200, headers });
 }
 
-/** A page request: its Markdown twin when the request asks for one, otherwise the page itself. */
+/**
+ * A page request: its Markdown twin when the request asks for one, otherwise the page itself.
+ * Either answer for the home page also names the machine-readable files in Link headers
+ * (worker/links.ts).
+ */
 export async function servePage(request: Request, env: AppEnv): Promise<Response> {
-  const twin = request.method === "GET" || request.method === "HEAD" ? twinPath(new URL(request.url).pathname) : null;
+  const { pathname } = new URL(request.url);
+  const twin = request.method === "GET" || request.method === "HEAD" ? twinPath(pathname) : null;
   if (twin === null) return env.ASSETS.fetch(request);
-  if (wantsMarkdown(request.headers.get("Accept"))) {
-    const markdown = await markdownTwin(request, env, twin);
-    if (markdown !== null) return markdown;
+  let out = wantsMarkdown(request.headers.get("Accept")) ? await markdownTwin(request, env, twin) : null;
+  if (out === null) {
+    const page = await env.ASSETS.fetch(request);
+    out = new Response(page.body, { status: page.status, statusText: page.statusText, headers: page.headers });
+    varyOnAccept(out.headers);
   }
-  const page = await env.ASSETS.fetch(request);
-  const out = new Response(page.body, { status: page.status, statusText: page.statusText, headers: page.headers });
-  varyOnAccept(out.headers);
+  if (pathname === "/") out.headers.set("Link", HOME_LINKS);
   return out;
 }

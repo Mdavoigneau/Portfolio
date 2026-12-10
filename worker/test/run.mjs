@@ -38,6 +38,15 @@ const SITE_URL = readFileSync(join(root, "src/lib/site.ts"), "utf8").match(/\bur
 /** RFC 9727, section 4.2: the media type, with the profile that marks a Linkset as an API catalog. */
 const CATALOG = "/.well-known/api-catalog";
 const CATALOG_TYPE = 'application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"';
+/** The home page's Link header (RFC 8288), word for word. */
+const HOME_LINKS = [
+  '</.well-known/api-catalog>; rel="api-catalog"',
+  '</openapi.json>; rel="service-desc"; type="application/json"',
+  '</api.md>; rel="service-doc"; type="text/markdown"',
+  '</llms.txt>; rel="describedby"; type="text/plain"',
+  '</index.md>; rel="alternate"; type="text/markdown"',
+  '</ledger.json>; rel="alternate"; type="application/json"',
+].join(", ");
 const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 
 /* ── plumbing ──────────────────────────────────────────────────────────────── */
@@ -262,6 +271,7 @@ const ITEMS = {
   9: "a path that is no file and not /api/* gets the 404 page with status 404",
   MD: "Markdown for agents: Accept: text/markdown gets a page's twin at its own URL; HTML stays the default",
   AC: "API catalog: /.well-known/api-catalog is an RFC 9727 Linkset; each API links to its description and docs",
+  LH: "Link headers: the home page names the machine-readable files, in HTML and in Markdown",
   RL: "rate limit: more than 8 a minute from one client is 429",
   X: "extras: origin allow-list, preset shortcut, concurrency, nothing logged",
 };
@@ -462,6 +472,7 @@ async function noKey() {
 
   await markdownForAgents(w);
   await apiCatalogTests(w);
+  await linkHeaders(w);
   await w.stop();
 }
 
@@ -608,6 +619,45 @@ async function apiCatalogTests(w) {
       isRefused(r, 405, "bad_request");
       assert.equal(r.headers.allow, "GET, HEAD");
     }
+  });
+}
+
+async function linkHeaders(w) {
+  current = "link headers";
+
+  await check("LH", "the home page carries them on GET and HEAD, as HTML and as Markdown", async () => {
+    for (const accept of [BROWSER_ACCEPT, "*/*", undefined, "text/markdown"]) {
+      for (const method of ["GET", "HEAD"]) {
+        const r = await page(w.base, "/", accept, { method });
+        assert.equal(r.status, 200, `${method} ${accept}`);
+        assert.equal(r.headers.link, HOME_LINKS, `${method} ${accept}`);
+      }
+    }
+  });
+  await check("LH", "a 304 for either answer carries them too", async () => {
+    for (const accept of [BROWSER_ACCEPT, "text/markdown"]) {
+      const first = await page(w.base, "/", accept);
+      assert.ok(first.headers.etag, `no ETag for ${accept}`);
+      const again = await page(w.base, "/", accept, { headers: { "If-None-Match": first.headers.etag } });
+      assert.equal(again.status, 304, accept);
+      assert.equal(again.headers.link, HOME_LINKS, accept);
+    }
+  });
+  await check("LH", "each link leads somewhere: the catalog, or a file the build writes", async () => {
+    const targets = [...HOME_LINKS.matchAll(/<([^>]+)>/g)].map((m) => m[1]);
+    assert.equal(targets.length, 6);
+    for (const target of targets) {
+      if (target === CATALOG) assert.equal((await page(w.base, CATALOG, undefined)).status, 200);
+      else assert.ok(existsSync(join(root, "src/pages", `${target}.ts`)), `nothing in src/pages builds ${target}`);
+    }
+  });
+  await check("LH", "no other page, twin or endpoint carries them", async () => {
+    for (const path of ["/work/", "/work/sample/", "/resume", "/index.md", "/work.md", "/api/health"]) {
+      const r = await request("GET", `${w.base}${path}`, { headers: { "CF-Connecting-IP": freshIp() } });
+      assert.equal(r.status, 200, path);
+      assert.equal(r.headers.link, undefined, path);
+    }
+    assert.equal((await page(w.base, "/work/", "text/markdown")).headers.link, undefined);
   });
 }
 
