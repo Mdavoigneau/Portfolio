@@ -91,6 +91,9 @@ function ledgerList(link: (p: DatedProject) => string): string[] {
   return out;
 }
 
+/** What the headline numbers count, said wherever they are listed. */
+export const NUMBERS_NOTE = "The hours count only what the teams using the tools reported. Every figure in the ledger says where it came from.";
+
 /** /index.md */
 export function siteMarkdown(): string {
   return [
@@ -106,7 +109,7 @@ export function siteMarkdown(): string {
     "",
     ...METRICS.map((m) => `- ${m.value} ${m.label}`),
     "",
-    "The hours count only what the teams using the tools reported. Every figure in the ledger says where it came from.",
+    NUMBERS_NOTE,
     "",
     "## About",
     "",
@@ -199,6 +202,29 @@ export function llmsTxt(): string {
   ].join("\n");
 }
 
+/** One entry as data: what ledger.json lists, and what the MCP server's get_system starts from. */
+export function entryRecord(p: DatedProject) {
+  return {
+    id: p.id,
+    url: url(entryPath(p.id)),
+    markdown: url(entryMarkdownPath(p.id)),
+    title: p.title,
+    context: p.context,
+    lane: p.lane,
+    status: p.status,
+    statusLabel: plain(STATUS_LABEL[p.status]),
+    shipped: p.date,
+    summary: p.summary,
+    detail: p.detail,
+    note: p.note,
+    stack: p.stack,
+    metrics: p.metrics,
+    tags: p.tags ?? [],
+    miniature: Boolean(DEMO_INFO[p.id] ?? DEMO_PAGES[p.id]),
+    website: p.website?.href ?? null,
+  };
+}
+
 /** /ledger.json */
 export function ledgerJson(): unknown {
   return {
@@ -207,25 +233,7 @@ export function ledgerJson(): unknown {
     numbers: METRICS,
     provenance: PROVENANCE_LABEL,
     lanes: LANES,
-    entries: LEDGER.map((p) => ({
-      id: p.id,
-      url: url(entryPath(p.id)),
-      markdown: url(entryMarkdownPath(p.id)),
-      title: p.title,
-      context: p.context,
-      lane: p.lane,
-      status: p.status,
-      statusLabel: plain(STATUS_LABEL[p.status]),
-      shipped: p.date,
-      summary: p.summary,
-      detail: p.detail,
-      note: p.note,
-      stack: p.stack,
-      metrics: p.metrics,
-      tags: p.tags ?? [],
-      miniature: Boolean(DEMO_INFO[p.id] ?? DEMO_PAGES[p.id]),
-      website: p.website?.href ?? null,
-    })),
+    entries: LEDGER.map(entryRecord),
   };
 }
 

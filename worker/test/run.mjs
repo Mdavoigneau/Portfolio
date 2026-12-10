@@ -48,6 +48,15 @@ const HOME_LINKS = [
   '</ledger.json>; rel="alternate"; type="application/json"',
 ].join(", ");
 const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
+/** The MCP server and its card (src/lib/mcp.ts): where they are, and the revisions and tools the server offers. */
+const MCP = "/mcp";
+const CARD = "/mcp/server-card";
+const WELL_KNOWN_CARD = "/.well-known/mcp/server-card.json";
+const CARD_TYPE = "application/mcp-server-card+json";
+const MODERN = "2026-07-28";
+const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const TOOLS = ["get_profile", "list_systems", "get_system", "search_work", "get_resume"];
+const SERVER_NAME = "com.davoigneau/portfolio";
 
 /* ── plumbing ──────────────────────────────────────────────────────────────── */
 
@@ -103,6 +112,63 @@ function post(base, payload, { ip = freshIp(), headers = {} } = {}) {
 }
 const health = (base) => request("GET", `${base}/api/health`, { headers: { "CF-Connecting-IP": freshIp() } });
 const usedNow = async (base) => (await health(base)).json.usedToday;
+
+/** A JSON-RPC answer, whether it came as JSON or as SSE events (2025-era answers do): the last message. */
+function rpcOf(r) {
+  if (!String(r.headers["content-type"] ?? "").startsWith("text/event-stream")) return r.json;
+  const events = r.text
+    .split(/\r?\n\r?\n/)
+    .map((e) => e.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("\n"))
+    .filter(Boolean);
+  return events.length > 0 ? JSON.parse(events.at(-1)) : undefined;
+}
+
+let rpcIds = 0;
+const initParams = (protocolVersion) => ({ protocolVersion, capabilities: {}, clientInfo: { name: "ledger-tests", version: "1.0.0" } });
+
+/** A 2025-era client: no _meta envelope, both media types accepted, the negotiated revision in a header after initialize. */
+async function legacyRpc(base, method, params, { ip = freshIp(), version, path = MCP, notification = false } = {}) {
+  const body = JSON.stringify({ jsonrpc: "2.0", ...(notification ? {} : { id: ++rpcIds }), method, ...(params === undefined ? {} : { params }) });
+  const headers = { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), Accept: "application/json, text/event-stream", "CF-Connecting-IP": ip };
+  if (version) headers["MCP-Protocol-Version"] = version;
+  const r = await request("POST", `${base}${path}`, { headers, body });
+  return { ...r, rpc: rpcOf(r) };
+}
+
+/** A 2026-07-28 client: every request carries the _meta envelope and the standard headers. */
+async function modernRpc(base, method, params = {}, { ip = freshIp(), version = MODERN, name, headers = {} } = {}) {
+  const _meta = {
+    "io.modelcontextprotocol/protocolVersion": version,
+    "io.modelcontextprotocol/clientCapabilities": {},
+    "io.modelcontextprotocol/clientInfo": { name: "ledger-tests", version: "1.0.0" },
+  };
+  const body = JSON.stringify({ jsonrpc: "2.0", id: ++rpcIds, method, params: { ...params, _meta } });
+  const all = {
+    "Content-Type": "application/json",
+    "Content-Length": Buffer.byteLength(body),
+    Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": version,
+    "Mcp-Method": method,
+    ...(name === undefined ? {} : { "Mcp-Name": name }),
+    "CF-Connecting-IP": ip,
+    ...headers,
+  };
+  const r = await request("POST", `${base}${MCP}`, { headers: all, body });
+  return { ...r, rpc: rpcOf(r) };
+}
+
+const callTool = (base, name, args = {}, opts = {}) => modernRpc(base, "tools/call", { name, arguments: args }, { name, ...opts });
+
+/** A tool's data: its structuredContent, which must be the same as the JSON in its text block. */
+function dataOf(r) {
+  assert.equal(r.status, 200, r.text);
+  const result = r.rpc?.result;
+  assert.ok(result, r.text);
+  assert.notEqual(result.isError, true, r.text);
+  assert.equal(result.content[0].type, "text");
+  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+  return result.structuredContent;
+}
 
 /* ── the mock provider and the mock challenge ─────────────────────────────── */
 
@@ -272,6 +338,8 @@ const ITEMS = {
   MD: "Markdown for agents: Accept: text/markdown gets a page's twin at its own URL; HTML stays the default",
   AC: "API catalog: /.well-known/api-catalog is an RFC 9727 Linkset; each API links to its description and docs",
   LH: "Link headers: the home page names the machine-readable files, in HTML and in Markdown",
+  MCP: "MCP server: /mcp answers 2025 clients (initialize) and 2026-07-28 ones; five read-only tools over the ledger; CORS, limits, no model",
+  SC: "server card: at /mcp/server-card and /.well-known/mcp/server-card.json, valid for the final spec and its first draft, and true to the server",
   RL: "rate limit: more than 8 a minute from one client is 429",
   X: "extras: origin allow-list, preset shortcut, concurrency, nothing logged",
 };
@@ -473,6 +541,8 @@ async function noKey() {
   await markdownForAgents(w);
   await apiCatalogTests(w);
   await linkHeaders(w);
+  await mcpTests(w);
+  await serverCardTests(w);
   await w.stop();
 }
 
@@ -658,6 +728,266 @@ async function linkHeaders(w) {
       assert.equal(r.headers.link, undefined, path);
     }
     assert.equal((await page(w.base, "/work/", "text/markdown")).headers.link, undefined);
+  });
+}
+
+async function mcpTests(w) {
+  current = "mcp";
+  const modelCalls = mock.openai.length;
+  const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+
+  await check("MCP", "a 2025 client: initialize names the server, its tools capability and instructions, and opens no session", async () => {
+    const r = await legacyRpc(w.base, "initialize", initParams("2025-11-25"));
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.headers["mcp-session-id"], undefined);
+    const { result } = r.rpc;
+    assert.equal(result.protocolVersion, "2025-11-25");
+    assert.equal(result.serverInfo.name, SERVER_NAME);
+    assert.deepEqual(result.capabilities, { tools: { listChanged: false } });
+    for (const tool of TOOLS) assert.ok(result.instructions.includes(tool), `the instructions do not name ${tool}`);
+    assert.ok(!result.instructions.includes(EM_DASH));
+  });
+  await check("MCP", "each 2025 revision is answered in kind, an older one with 2025-11-25; initialized is 202", async () => {
+    for (const version of LEGACY_VERSIONS) {
+      const r = await legacyRpc(w.base, "initialize", initParams(version));
+      assert.equal(r.rpc.result.protocolVersion, version);
+    }
+    assert.equal((await legacyRpc(w.base, "initialize", initParams("2024-11-05"))).rpc.result.protocolVersion, "2025-11-25");
+    const ack = await legacyRpc(w.base, "notifications/initialized", undefined, { version: "2025-11-25", notification: true });
+    assert.equal(ack.status, 202);
+    assert.equal(ack.text, "");
+  });
+  await check("MCP", "a 2025 client lists the five tools, all read-only, and calls one", async () => {
+    const r = await legacyRpc(w.base, "tools/list", {}, { version: "2025-11-25" });
+    assert.equal(r.status, 200, r.text);
+    const { tools } = r.rpc.result;
+    assert.deepEqual(tools.map((t) => t.name), TOOLS);
+    for (const t of tools) {
+      assert.deepEqual(t.annotations, READ_ONLY, t.name);
+      assert.ok(t.title && t.description, t.name);
+      assert.equal(t.inputSchema.type, "object", t.name);
+      assert.ok(!JSON.stringify(t).includes(EM_DASH), t.name);
+    }
+    const called = await legacyRpc(w.base, "tools/call", { name: "get_profile", arguments: {} }, { version: "2025-11-25" });
+    assert.equal(called.status, 200, called.text);
+    assert.equal(called.rpc.result.structuredContent.name, "Matteo Davoigneau");
+  });
+  await check("MCP", "2026-07-28: server/discover gives the revisions, capabilities, instructions and identity, cacheable for an hour", async () => {
+    const r = await modernRpc(w.base, "server/discover");
+    assert.equal(r.status, 200, r.text);
+    assert.match(r.headers["content-type"], /^application\/json/);
+    const { result } = r.rpc;
+    assert.deepEqual(result.supportedVersions, [MODERN]);
+    assert.deepEqual(result.capabilities, { tools: { listChanged: false } });
+    assert.equal(result.resultType, "complete");
+    assert.deepEqual([result.ttlMs, result.cacheScope], [3_600_000, "public"]);
+    assert.equal(result._meta["io.modelcontextprotocol/serverInfo"].name, SERVER_NAME);
+    assert.ok(result.instructions.includes("get_profile"));
+    const listed = (await modernRpc(w.base, "tools/list")).rpc.result;
+    assert.deepEqual(listed.tools.map((t) => t.name), TOOLS);
+    assert.deepEqual([listed.ttlMs, listed.cacheScope], [3_600_000, "public"]);
+  });
+  await check("MCP", "get_profile: who he is, his numbers and how to reach him", async () => {
+    const me = dataOf(await callTool(w.base, "get_profile"));
+    assert.equal(me.name, "Matteo Davoigneau");
+    assert.ok(me.headline && me.numbers.length > 0 && me.about.length > 0);
+    assert.equal(me.contact.website, SITE_URL);
+    assert.match(me.contact.email, /@/);
+    assert.ok(me.ledger.systems > 10 && me.ledger.lanes.reduce((n, l) => n + l.systems, 0) === me.ledger.systems);
+  });
+  await check("MCP", "list_systems: every system once, newest first; each filter only narrows it", async () => {
+    const all = dataOf(await callTool(w.base, "list_systems"));
+    assert.equal(all.count, all.systems.length);
+    assert.equal(new Set(all.systems.map((s) => s.id)).size, all.count);
+    assert.deepEqual(all.filters, { lane: null, status: null });
+    const shipped = all.systems.map((s) => s.shipped);
+    assert.deepEqual(shipped, [...shipped].sort().reverse());
+    for (const s of all.systems) {
+      assert.equal(s.url, `${SITE_URL}/work/${s.id}/`);
+      assert.ok(s.summary && s.statusLabel && s.context, s.id);
+      if (s.headline) assert.ok(s.headline.label && s.headline.source, s.id);
+    }
+    const tools = (await modernRpc(w.base, "tools/list")).rpc.result.tools;
+    const schema = (name) => tools.find((t) => t.name === name).inputSchema.properties;
+    assert.deepEqual([...schema("get_system").id.enum].sort(), all.systems.map((s) => s.id).sort());
+    let inLanes = 0;
+    for (const lane of schema("list_systems").lane.enum) {
+      const some = dataOf(await callTool(w.base, "list_systems", { lane }));
+      assert.ok(some.systems.every((s) => s.lane === lane), lane);
+      assert.deepEqual(some.filters, { lane, status: null });
+      inLanes += some.count;
+    }
+    assert.equal(inLanes, all.count);
+    const live = dataOf(await callTool(w.base, "list_systems", { status: "prod" }));
+    assert.ok(live.count > 0 && live.count < all.count && live.systems.every((s) => s.status === "prod"));
+    assert.equal((await callTool(w.base, "list_systems", { lane: "nonsense" })).rpc.result.isError, true);
+  });
+  await check("MCP", "get_system: one entry in full, each figure with its source; an unknown id is a tool error", async () => {
+    const first = dataOf(await callTool(w.base, "list_systems")).systems[0];
+    const one = dataOf(await callTool(w.base, "get_system", { id: first.id }));
+    assert.deepEqual([one.id, one.url, one.markdown], [first.id, first.url, `${SITE_URL}/work/${first.id}.md`]);
+    for (const key of ["title", "context", "summary", "detail", "note", "statusLabel", "shipped"]) assert.ok(typeof one[key] === "string" && one[key].length > 0, key);
+    assert.ok(Array.isArray(one.stack) && one.stack.length > 0);
+    assert.ok(one.metrics.length > 0 && one.metrics.every((m) => m.label && m.provenance && m.source));
+    const missing = await callTool(w.base, "get_system", { id: "no-such-system" });
+    assert.equal(missing.status, 200, missing.text);
+    assert.equal(missing.rpc.result.isError, true);
+  });
+  await check("MCP", "search_work: the closest entries by keyword, with whole sentences that matched; no match says so", async () => {
+    const found = dataOf(await callTool(w.base, "search_work", { query: "OCR", limit: 3 }));
+    assert.ok(found.count > 0 && found.count <= 3, JSON.stringify(found));
+    for (const hit of found.results) {
+      assert.equal(hit.url, `${SITE_URL}/work/${hit.id}/`);
+      assert.ok(hit.matched.length > 0 && hit.matched.every((s) => /[.!?)"'’”]$/.test(s)), hit.id);
+    }
+    assert.ok(found.results.some((h) => h.matched.some((s) => s.includes("OCR"))));
+    const nothing = dataOf(await callTool(w.base, "search_work", { query: "xylophone" }));
+    assert.deepEqual([nothing.count, typeof nothing.note], [0, "string"]);
+    const broad = "AI automation data finance";
+    const more = dataOf(await callTool(w.base, "search_work", { query: broad, limit: 10 }));
+    assert.equal(dataOf(await callTool(w.base, "search_work", { query: broad })).count, Math.min(5, more.count));
+    assert.equal((await callTool(w.base, "search_work", {})).rpc.result.isError, true);
+    assert.equal((await callTool(w.base, "search_work", { query: "OCR", limit: 50 })).rpc.result.isError, true);
+  });
+  await check("MCP", "get_resume: the résumé's Markdown, read from the site's own files", async () => {
+    const r = await callTool(w.base, "get_resume");
+    assert.equal(r.status, 200, r.text);
+    assert.notEqual(r.rpc.result.isError, true);
+    assert.equal(r.rpc.result.content[0].text, readFileSync(join(here, "site/resume.md"), "utf8"));
+  });
+  await check("MCP", "2026-07-28 rules: headers that disagree with the body, an unknown revision, method or tool", async () => {
+    const mismatch = await callTool(w.base, "get_profile", {}, { name: "get_system" });
+    assert.deepEqual([mismatch.status, mismatch.rpc.error.code], [400, -32020]);
+    const future = await modernRpc(w.base, "tools/list", {}, { version: "2099-01-01" });
+    assert.deepEqual([future.status, future.rpc.error.code], [400, -32022]);
+    assert.deepEqual(future.rpc.error.data.supported, [MODERN]);
+    assert.equal((await modernRpc(w.base, "foo/bar")).rpc.error.code, -32601);
+    assert.equal((await callTool(w.base, "drop_tables")).rpc.error.code, -32602);
+  });
+  await check("MCP", "HTTP: CORS open to any origin; GET and DELETE are 405; a body too big, broken or not JSON is refused", async () => {
+    const asked = "content-type, mcp-protocol-version, mcp-method, mcp-name";
+    const pre = await request("OPTIONS", `${w.base}${MCP}`, {
+      headers: { Origin: "https://example.com", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": asked },
+    });
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers["access-control-allow-origin"], "*");
+    assert.match(pre.headers["access-control-allow-methods"], /\bPOST\b/);
+    assert.equal(pre.headers["access-control-allow-headers"], asked);
+    const r = await modernRpc(w.base, "server/discover", {}, { headers: { Origin: "https://example.com" } });
+    assert.equal(r.status, 200);
+    assert.equal(r.headers["access-control-allow-origin"], "*");
+    assert.equal(r.headers["x-content-type-options"], "nosniff");
+    assert.equal(r.headers["cache-control"], "no-store");
+    for (const method of ["GET", "DELETE"]) {
+      const no = await request(method, `${w.base}${MCP}`, { headers: { Accept: "text/event-stream", "CF-Connecting-IP": freshIp() } });
+      assert.equal(no.status, 405, method);
+      assert.equal(no.headers.allow, "POST, OPTIONS");
+      assert.equal(no.headers["access-control-allow-origin"], "*");
+    }
+    const send = (body, type = "application/json") =>
+      request("POST", `${w.base}${MCP}`, { headers: { "Content-Type": type, Accept: "application/json, text/event-stream", "CF-Connecting-IP": freshIp() }, body });
+    assert.equal((await send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping", params: { pad: "x".repeat(70_000) } }))).status, 413);
+    const broken = await send("{not json");
+    assert.deepEqual([broken.status, broken.json.error.code], [400, -32700]);
+    assert.equal((await send("hello", "text/plain")).status, 415);
+    const slash = await legacyRpc(w.base, "initialize", initParams("2025-11-25"), { path: `${MCP}/` });
+    assert.equal(slash.rpc.result.serverInfo.name, SERVER_NAME);
+  });
+  // Windows are aligned to the clock, so 125 quick requests always put 61 or more in one window.
+  await check("MCP", "rate limit: past 60 a minute from one client is 429, counted apart from the agent and the card", async () => {
+    const ip = "203.0.113.120";
+    const answers = [];
+    for (let i = 0; i < 125; i++) answers.push(await legacyRpc(w.base, "ping", undefined, { ip, version: "2025-11-25" }));
+    const statuses = answers.map((a) => a.status);
+    assert.ok(statuses.slice(0, 60).every((s) => s === 200), statuses.join(","));
+    const limited = answers.find((a) => a.status === 429);
+    assert.ok(limited, statuses.join(","));
+    assert.equal(limited.headers["retry-after"], "60");
+    assert.equal(limited.headers["access-control-allow-origin"], "*");
+    assert.equal(limited.json.error.code, 429);
+    assert.equal((await request("GET", `${w.base}${CARD}`, { headers: { "CF-Connecting-IP": ip } })).status, 200);
+    assert.equal((await request("GET", `${w.base}/api/health`, { headers: { "CF-Connecting-IP": ip } })).status, 200);
+    assert.equal((await legacyRpc(w.base, "ping", undefined, { ip: "203.0.113.121", version: "2025-11-25" })).status, 200);
+  });
+  await check("MCP", "no model is called, and the log has the method and the tool, never the arguments", async () => {
+    await callTool(w.base, "search_work", { query: "PELICAN-MARKER" });
+    assert.equal(mock.openai.length, modelCalls);
+    const out = w.output();
+    assert.match(out, /\{"event":"mcp","method":"tools\/call","tool":"search_work","version":"2026-07-28","status":200,"ms":\d+\}/);
+    assert.match(out, /\{"event":"mcp","method":"initialize","tool":null,"version":"2025-11-25","status":200,"ms":\d+\}/);
+    for (const secret of ["PELICAN-MARKER", "ledger-tests", "203.0.113.", "198.18."]) assert.ok(!out.includes(secret), `the log contains "${secret}"`);
+  });
+}
+
+async function serverCardTests(w) {
+  current = "server card";
+  const get = (path, headers = {}) => request("GET", `${w.base}${path}`, { headers: { "CF-Connecting-IP": freshIp(), ...headers } });
+  const card = (await get(CARD)).json;
+
+  await check("SC", "both addresses answer GET and HEAD with the card: CORS open, cached for an hour, with an ETag and 304", async () => {
+    for (const [path, type] of [[CARD, CARD_TYPE], [WELL_KNOWN_CARD, "application/json"]]) {
+      const r = await get(path);
+      assert.equal(r.status, 200, path);
+      assert.equal(r.headers["content-type"], type, path);
+      assert.equal(r.headers["access-control-allow-origin"], "*", path);
+      assert.equal(r.headers["access-control-expose-headers"], "ETag", path);
+      assert.equal(r.headers["cache-control"], "public, max-age=3600", path);
+      assert.equal(r.headers["x-content-type-options"], "nosniff", path);
+      assert.match(r.headers.etag ?? "", /^"[0-9a-f]{8}"$/, path);
+      assert.deepEqual(r.json, card, path);
+      const head = await request("HEAD", `${w.base}${path}`, { headers: { "CF-Connecting-IP": freshIp() } });
+      assert.deepEqual([head.status, head.text, head.headers.etag], [200, "", r.headers.etag], path);
+      const again = await get(path, { "If-None-Match": r.headers.etag });
+      assert.deepEqual([again.status, again.text, again.headers.etag], [304, "", r.headers.etag], path);
+    }
+  });
+  await check("SC", "a browser may revalidate it across origins, and other methods are 405", async () => {
+    const pre = await request("OPTIONS", `${w.base}${WELL_KNOWN_CARD}`, {
+      headers: { Origin: "https://example.com", "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "if-none-match" },
+    });
+    assert.equal(pre.status, 204);
+    assert.equal(pre.headers["access-control-allow-origin"], "*");
+    assert.match(pre.headers["access-control-allow-headers"], /If-None-Match/);
+    for (const method of ["POST", "PUT", "DELETE"]) {
+      const r = await request(method, `${w.base}${CARD}`);
+      isRefused(r, 405, "bad_request");
+      assert.equal(r.headers.allow, "GET, HEAD");
+      assert.equal(r.headers["access-control-allow-origin"], "*");
+    }
+  });
+  await check("SC", "the final schema's rules hold (SEP-2127, server-card v1)", async () => {
+    assert.equal(card.$schema, "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json");
+    assert.match(card.name, /^[a-zA-Z0-9.-]+\/[a-zA-Z0-9._-]+$/);
+    assert.ok(card.name.length >= 3 && card.name.length <= 200);
+    assert.match(card.version, /^\d+\.\d+\.\d+$/);
+    for (const key of ["title", "description"]) assert.ok(card[key].length >= 1 && card[key].length <= 100, key);
+    assert.equal(card.websiteUrl, SITE_URL);
+    assert.equal(card.repository.source, "github");
+    assert.match(card.repository.url, /^https:\/\/github\.com\//);
+    for (const icon of card.icons) assert.match(icon.src, new RegExp(`^${SITE_URL}/`));
+    assert.deepEqual(card.remotes.map((r) => [r.type, r.url]), [["streamable-http", `${SITE_URL}${MCP}`]]);
+    assert.deepEqual(card.remotes[0].supportedProtocolVersions, [MODERN, ...LEGACY_VERSIONS]);
+    assert.ok(!JSON.stringify(card).includes(EM_DASH));
+  });
+  await check("SC", "the first draft's required fields are there too, which isitagentready.com reads", async () => {
+    assert.ok(card.serverInfo.name && card.serverInfo.version);
+    assert.deepEqual(card.transport, { type: "streamable-http", endpoint: MCP });
+    assert.ok(card.capabilities.tools);
+    assert.ok(card.remotes[0].supportedProtocolVersions.includes(card.protocolVersion));
+  });
+  await check("SC", "the card says what the server says, in both eras", async () => {
+    const init = (await legacyRpc(w.base, "initialize", initParams("2025-11-25"))).rpc.result;
+    const discover = (await modernRpc(w.base, "server/discover")).rpc.result;
+    for (const info of [init.serverInfo, discover._meta["io.modelcontextprotocol/serverInfo"], card.serverInfo]) {
+      assert.deepEqual([info.name, info.version, info.title], [card.name, card.version, card.title]);
+    }
+    assert.deepEqual([init.serverInfo.description, init.serverInfo.websiteUrl], [card.description, card.websiteUrl]);
+    assert.deepEqual(init.serverInfo.icons, card.icons);
+    assert.deepEqual(init.capabilities, card.capabilities);
+    assert.deepEqual(discover.capabilities, card.capabilities);
+    const versions = card.remotes[0].supportedProtocolVersions;
+    assert.deepEqual(discover.supportedVersions, versions.filter((v) => v >= "2026"));
+    for (const v of versions.filter((v) => v < "2026")) assert.equal((await legacyRpc(w.base, "initialize", initParams(v))).rpc.result.protocolVersion, v);
   });
 }
 

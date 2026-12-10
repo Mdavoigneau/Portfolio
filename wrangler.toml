@@ -2,6 +2,9 @@ name = "portfolio"
 main = "worker/index.ts"
 compatibility_date = "2026-12-01"
 upload_source_maps = true
+# The MCP SDK (worker/mcp.ts) is most of the Worker: minified, the upload is about half the
+# size. The source maps keep stack traces readable.
+minify = true
 
 # The site is static. `wrangler deploy` runs this build itself, so the CI deploy command
 # (`npx wrangler deploy`) is self-sufficient. `wrangler dev` runs it too.
@@ -19,12 +22,14 @@ command = "npm run build"
 #                           The home page's answer also carries Link headers (worker/links.ts).
 #   /.well-known/api-catalog  the RFC 9727 API catalog, which the Worker writes (worker/catalog.ts)
 #                           with its own media type, and with a Link header on HEAD
+#   /mcp, /mcp/*            the MCP server (worker/mcp.ts) and its card at /mcp/server-card
+#   /.well-known/mcp/server-card.json  the same card at the first draft's address (worker/card.ts)
 # Scripts, styles, images and fonts never run the Worker.
 [assets]
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "404-page"
-run_worker_first = ["/api/*", "/", "/work/*", "/resume", "/.well-known/api-catalog"]
+run_worker_first = ["/api/*", "/", "/work/*", "/resume", "/.well-known/api-catalog", "/mcp", "/mcp/*", "/.well-known/mcp/server-card.json"]
 
 # The daily token counter: one SQLite-backed Durable Object (worker/budget.ts).
 [[durable_objects.bindings]]
@@ -47,6 +52,17 @@ namespace_id = "4101"
 
   [ratelimits.simple]
   limit = 8
+  period = 60
+
+# 60 requests a minute per client address on /mcp (and, counted separately, on the server
+# card). A client calls several tools to answer one question, and each call is cheap: no
+# model, no storage. The limit stops a runaway loop, not a reader.
+[[ratelimits]]
+name = "MCP_LIMITER"
+namespace_id = "4102"
+
+  [ratelimits.simple]
+  limit = 60
   period = 60
 
 [vars]

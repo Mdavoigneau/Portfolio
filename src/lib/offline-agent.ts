@@ -63,8 +63,11 @@ function score(p: DatedProject, ts: readonly string[]): number {
   return n;
 }
 
-/** The sentences of text (by default the whole entry) that share the most words with the question, short enough to quote. */
-function quotesFor(p: DatedProject, ts: readonly string[], max: number, text: string = entryText(p)): string[] {
+/**
+ * The sentences of text (by default the whole entry) that share the most words with the question,
+ * cut to the clause that matched when longer than cap (by default, short enough to quote).
+ */
+function quotesFor(p: DatedProject, ts: readonly string[], max: number, text: string = entryText(p), cap: number = LIMITS.quoteMax): string[] {
   const hits = (part: string) => {
     const ws = words(part);
     return ts.filter((t) => has(ws, t)).length;
@@ -76,13 +79,32 @@ function quotesFor(p: DatedProject, ts: readonly string[], max: number, text: st
     .sort((a, b) => b.n - a.n)
     .slice(0, max)
     .map((x) => {
-      if (x.s.length <= LIMITS.quoteMax) return x.s;
+      if (x.s.length <= cap) return x.s;
       // too long to quote whole: keep the clause that carries a matching word
       const clause = x.s.split(/[;:]\s/).find((c) => hits(c) > 0) ?? x.s;
-      if (clause.length <= LIMITS.quoteMax) return clause;
-      const space = clause.lastIndexOf(" ", LIMITS.quoteMax);
-      return clause.slice(0, space > 0 ? space : LIMITS.quoteMax);
+      if (clause.length <= cap) return clause;
+      const space = clause.lastIndexOf(" ", cap);
+      return clause.slice(0, space > 0 ? space : cap);
     });
+}
+
+export interface LedgerMatch {
+  project: DatedProject;
+  /** the entry's sentences that share the most words with the query */
+  quotes: string[];
+}
+
+/**
+ * The entries that best match a query by keyword, best first (ties keep the ledger's order,
+ * newest first), each with up to two matching sentences, whole. The MCP server's search_work.
+ */
+export function searchLedger(query: string, max: number): LedgerMatch[] {
+  const ts = terms(query);
+  return LEDGER.map((p) => ({ p, n: score(p, ts) }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, max)
+    .map(({ p }) => ({ project: p, quotes: quotesFor(p, ts, 2, entryText(p), Number.POSITIVE_INFINITY) }));
 }
 
 export function offlineBrief(text: string): BriefAnswer {

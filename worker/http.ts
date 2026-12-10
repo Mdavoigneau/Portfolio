@@ -57,6 +57,15 @@ export function parseJson(bytes: Uint8Array): unknown {
 
 export const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
+/** Whether a key is still under its rate limit. If the limiter itself is down, the request goes through. */
+export async function underLimit(limiter: RateLimit, key: string): Promise<boolean> {
+  try {
+    return (await limiter.limit({ key })).success;
+  } catch {
+    return true;
+  }
+}
+
 /**
  * The only thing this Worker logs: one line per request with the kind, the mode, the
  * reason, token counts, status codes and durations. Never the visitor's text, never the
