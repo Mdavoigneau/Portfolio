@@ -25,18 +25,20 @@ working miniature on synthetic data.
 - **Static pages** (Astro 7). The brief (`/`), the register (`/work/`) and one page per
   system (`/work/<id>/`) are prerendered to HTML. React is used only for islands: the ask
   boxes, the brief that reprints when someone asks, and the miniatures, each its own lazy chunk.
-- **One Worker** (`worker/`). It answers `POST /api/ask`, hands a page's Markdown twin to a
-  request that asks for Markdown, and serves the API catalog; every other request is a static
-  file. See "The agent" below.
+- **One Worker** (`worker/`). It answers `POST /api/ask` and the MCP server at `/mcp`, hands
+  a page's Markdown twin to a request that asks for Markdown, and serves the API catalog and
+  the MCP server card; every other request is a static file. See "The agent" and "The MCP
+  server" below.
 - **Readable without a browser.** Every page has a Markdown twin (`/index.md`, `/work.md`,
   `/work/<id>.md`, `/resume.md`), and every page's own URL answers with it when the `Accept`
   header asks for `text/markdown`. Plus `/llms.txt`, `/ledger.json`, a sitemap and schema.org data. People,
   crawlers and agents are served the same facts in different formats, never different facts.
-- **Its APIs described.** `/.well-known/api-catalog` (RFC 9727) lists `/ledger.json` and the
-  agent, and links to their description in OpenAPI 3.1 (`/openapi.json`), their docs in plain
-  words (`/api.md`) and the agent's status (`/api/health`). The catalog, the description and
-  the docs are all written from `src/lib/api-description.ts` and the agent's contract, and
-  the build stops if the description no longer matches `ledger.json` or the rate limit in
+- **Its APIs described.** `/.well-known/api-catalog` (RFC 9727) lists `/ledger.json`, the MCP
+  server and the agent, and links to their description in OpenAPI 3.1 (`/openapi.json`) or
+  the MCP server card, their docs in plain words (`/api.md`) and the agent's status
+  (`/api/health`). The catalog, the description and the docs are all written from
+  `src/lib/api-description.ts`, `src/lib/mcp.ts` and the agent's contract, and the build
+  stops if the description no longer matches `ledger.json` or the rate limits in
   `wrangler.toml`. The home page names the catalog, the description, the docs, `/llms.txt`
   and its own Markdown and JSON in `Link` headers (RFC 8288), so an agent finds them without
   reading the HTML. `/auth.md` tells agents that nothing needs registration or credentials,
@@ -70,6 +72,29 @@ A visitor can say who is reading (on the brief) or ask about one system (on its 
 
 The contract between pages and Worker is one file: `src/lib/agent-contract.ts`.
 
+### The MCP server
+
+`/mcp` is a public MCP server: anyone can add `https://davoigneau.com/mcp` to Claude, ChatGPT
+or another MCP client as a custom connector and ask about the work. It is read-only, needs no
+sign-in and never calls a model (the visitor's own assistant does the reasoning), so it costs
+nothing to run.
+
+- **Five tools over the ledger.** `get_profile`, `list_systems` (by kind of work or status),
+  `get_system`, `search_work` (the keyword matcher the agent falls back on) and `get_resume`
+  (`/resume.md`). Each figure comes with where it came from. The tools' names and
+  descriptions, and the instructions the visitor's model reads, are in `src/lib/mcp.ts`; the
+  tools themselves are in `worker/mcp.ts`.
+- **The official MCP TypeScript SDK** (`@modelcontextprotocol/server`), not Cloudflare's
+  Agents SDK: its `createMcpHandler` wraps the same SDK handler, so it would only add weight.
+  The server speaks protocol 2026-07-28, where every request stands alone, and serves
+  2025-era clients through a stateless initialize: a fresh server per request, no sessions.
+- **A front door.** Its own rate limit (`MCP_LIMITER`, 60 requests a minute per client), a
+  64 KB cap on the body, CORS open to any origin, and one log line per request with the
+  method and the tool, never the arguments.
+- **A server card** at `/mcp/server-card` (SEP-2127) and at
+  `/.well-known/mcp/server-card.json` (the first draft's address, which isitagentready.com
+  checks), written from the same constants as the server (`worker/card.ts`).
+
 ### Develop
 
 ```bash
@@ -81,6 +106,10 @@ npm run test:agent # the Worker's tests, against a local mock of the model and o
 npm run build      # typecheck, then astro build into dist/
 npm run resume     # after editing public/resume.html: rebuilds its PDF and Markdown twin
 ```
+
+To try the MCP server, run `npm run dev:agent` and connect an MCP client to
+`http://localhost:8787/mcp` (Streamable HTTP, no authentication), for example the MCP
+Inspector (`npx @modelcontextprotocol/inspector`).
 
 With only `npm run dev`, a typed question is answered by the keyword fallback. Run
 `npm run dev:agent` alongside it and the pages reach the Worker (the dev server forwards

@@ -1,4 +1,13 @@
 import { ASK_ENDPOINT, ASK_ERRORS, HEALTH_ENDPOINT, LIMITS, OFFLINE_REASONS } from "./agent-contract";
+import {
+  MCP_PATH,
+  MCP_PROTOCOL_VERSIONS,
+  MCP_REQUESTS_PER_MINUTE,
+  MCP_TOOLS,
+  SERVER_CARD_PATH,
+  SERVER_CARD_TYPE,
+  WELL_KNOWN_SERVER_CARD_PATH,
+} from "./mcp";
 import { LANES, LEDGER, PROVENANCE_LABEL, STATUS_LABEL } from "./projects";
 import { CONTENT_SIGNAL, SITE } from "./site";
 
@@ -10,6 +19,9 @@ import { CONTENT_SIGNAL, SITE } from "./site";
  *                              and its docs. The Worker serves it (worker/catalog.ts).
  *   /openapi.json              OpenAPI 3.1, for machines (src/pages/openapi.json.ts)
  *   /api.md                    the same in plain words (src/pages/api.md.ts)
+ *
+ * The MCP server (/mcp) is described by its server card instead, which the Worker writes from
+ * src/lib/mcp.ts (worker/card.ts); the catalog links to it and /api.md describes it.
  *
  * And /auth.md (src/pages/auth.md.ts), which tells an agent that nothing here needs
  * registration or credentials, and that /api/ask is not for agents.
@@ -40,15 +52,17 @@ const HEALTH_WHAT =
 
 /* ── the catalog ─────────────────────────────────────────────────────────── */
 
-/** /.well-known/api-catalog: one Linkset entry per API, each with its description and docs, and the agent with its status. */
+/**
+ * /.well-known/api-catalog: one Linkset entry per API, each with its description and docs, and
+ * the agent with its status. The MCP server's description is its server card.
+ */
 export function apiCatalog() {
-  const described = {
-    "service-desc": [{ href: url(OPENAPI_PATH), type: "application/json" }],
-    "service-doc": [{ href: url(API_DOCS_PATH), type: "text/markdown" }],
-  };
+  const docs = { "service-doc": [{ href: url(API_DOCS_PATH), type: "text/markdown" }] };
+  const described = { "service-desc": [{ href: url(OPENAPI_PATH), type: "application/json" }], ...docs };
   return {
     linkset: [
       { anchor: url(LEDGER_JSON_PATH), ...described },
+      { anchor: url(MCP_PATH), "service-desc": [{ href: url(SERVER_CARD_PATH), type: SERVER_CARD_TYPE }], ...docs },
       { anchor: url(ASK_ENDPOINT), ...described, status: [{ href: url(HEALTH_ENDPOINT), type: "application/json" }] },
     ],
   };
@@ -272,13 +286,48 @@ export function openApi() {
 
 /* ── the same in plain words ─────────────────────────────────────────────── */
 
+const MCP_WHAT = `The ledger as read-only tools for Claude, ChatGPT or any other MCP client. Add ${url(MCP_PATH)} to one as a custom connector (a remote MCP server, no authentication) and ask it about the work. The server never calls a model: the assistant you connect it to does the reasoning, and the server only reads the ledger.`;
+const MCP_LIMITS = `No sign-in, no key, open to any origin, and ${MCP_REQUESTS_PER_MINUTE} requests a minute per client.`;
+/** "a, b and c" */
+const and = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`);
+
+/** The MCP section of /api.md: what it is, its tools, how it talks, and an example. */
+function mcpMarkdown(): string[] {
+  const [modern = "", ...legacy] = MCP_PROTOCOL_VERSIONS;
+  const meta = { "io.modelcontextprotocol/protocolVersion": modern, "io.modelcontextprotocol/clientCapabilities": {} };
+  const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_work", arguments: { query: "OCR" }, _meta: meta } };
+  return [
+    `## The MCP server: POST ${MCP_PATH}`,
+    "",
+    MCP_WHAT,
+    "",
+    MCP_LIMITS,
+    "",
+    "Its tools:",
+    "",
+    ...MCP_TOOLS.map((t) => `- \`${t.name}\`: ${t.description}`),
+    "",
+    `It speaks Streamable HTTP and keeps no sessions: protocol ${modern}, where a client needs no handshake (start with \`server/discover\`, or call a tool), and ${and(legacy)} through the initialize handshake. Its server card is at ${url(SERVER_CARD_PATH)}, and at ${url(WELL_KNOWN_SERVER_CARD_PATH)}, where a first draft of the spec put it.`,
+    "",
+    "```sh",
+    `curl ${url(MCP_PATH)} \\`,
+    "  -H 'Content-Type: application/json' \\",
+    "  -H 'Accept: application/json, text/event-stream' \\",
+    `  -H 'MCP-Protocol-Version: ${modern}' \\`,
+    "  -H 'Mcp-Method: tools/call' -H 'Mcp-Name: search_work' \\",
+    `  -d '${JSON.stringify(call)}'`,
+    "```",
+    "",
+  ];
+}
+
 /** /api.md */
 export function apiMarkdown(): string {
   const sample = LEDGER.some((p) => p.id === "team-planner") ? "team-planner" : (LEDGER[0]?.id ?? "");
   return [
     `# The ${SITE.site} API`,
     "",
-    `A public JSON file, and the agent behind this site's ask boxes with its status. The same in OpenAPI 3.1 is ${url(OPENAPI_PATH)}, and the API catalog at ${url(API_CATALOG_PATH)} (RFC 9727) links to both. Nothing here needs a key or registration: ${url(AUTH_MD_PATH)} says what is open to agents.`,
+    `A public JSON file, an MCP server any AI assistant can connect to, and the agent behind this site's ask boxes with its status. The file and the agent are described in OpenAPI 3.1 at ${url(OPENAPI_PATH)}, the MCP server by its server card, and the API catalog at ${url(API_CATALOG_PATH)} (RFC 9727) links to all of them. Nothing here needs a key or registration: ${url(AUTH_MD_PATH)} says what is open to agents.`,
     "",
     `## The ledger: GET ${LEDGER_JSON_PATH}`,
     "",
@@ -290,6 +339,7 @@ export function apiMarkdown(): string {
     "",
     `Every page reads as Markdown too: add \`.md\` to its URL without the trailing slash, or ask for \`Accept: text/markdown\`. ${url("/llms.txt")} lists them all.`,
     "",
+    ...mcpMarkdown(),
     `## The agent: POST ${ASK_ENDPOINT}`,
     "",
     AGENT_WHAT,
@@ -339,6 +389,7 @@ export function authMarkdown(): string {
     `- ${url("/llms.txt")}: every page, with a line on each`,
     `- ${url(LEDGER_JSON_PATH)}: every system as data, with its figures and where each figure came from`,
     "- Any page as Markdown: add `.md` to its URL without the trailing slash, or ask for it with `Accept: text/markdown`",
+    `- ${url(MCP_PATH)}: the MCP server, read-only tools over the ledger for any MCP client; connect with no authentication, ${MCP_REQUESTS_PER_MINUTE} requests a minute per client. Its server card is ${url(SERVER_CARD_PATH)}`,
     `- ${url(API_CATALOG_PATH)}, ${url(OPENAPI_PATH)} and ${url(API_DOCS_PATH)}: the APIs, described for machines and in plain words`,
     `- ${url(HEALTH_ENDPOINT)}: the agent's status, ${REQUESTS_PER_MINUTE} requests a minute per client`,
     "",
@@ -360,6 +411,12 @@ export function authMarkdown(): string {
 /* ── the build's check ───────────────────────────────────────────────────── */
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** A [[ratelimits]] block's limit and period, found by its binding name. */
+function rateLimit(wranglerToml: string, name: string): { limit: string; period: string } | null {
+  const block = new RegExp(`\\[\\[ratelimits\\]\\]\\s*name\\s*=\\s*"${name}"[^\\[]*\\[ratelimits\\.simple\\]\\s*limit\\s*=\\s*(\\d+)\\s*period\\s*=\\s*(\\d+)`).exec(wranglerToml);
+  return block?.[1] && block[2] ? { limit: block[1], period: block[2] } : null;
+}
 
 /**
  * What no longer matches, if anything: a $ref to a schema that is not there, a field of
@@ -403,9 +460,15 @@ export function descriptionProblems(doc: object, ledger: unknown, wranglerToml: 
   fields("an entry", entries, SCHEMAS.Entry);
   fields("a metric", entries.flatMap((e) => (isRecord(e) && Array.isArray(e.metrics) ? e.metrics : [])), SCHEMAS.Metric);
 
-  const limit = /\[ratelimits\.simple\]\s*limit\s*=\s*(\d+)\s*period\s*=\s*(\d+)/.exec(wranglerToml);
-  if (limit?.[1] !== String(REQUESTS_PER_MINUTE) || limit[2] !== "60") {
-    problems.push(`the text says ${REQUESTS_PER_MINUTE} requests a minute, and wrangler.toml's [ratelimits.simple] does not`);
+  const limits: [string, number, string][] = [
+    ["ASK_LIMITER", REQUESTS_PER_MINUTE, ASK_ENDPOINT],
+    ["MCP_LIMITER", MCP_REQUESTS_PER_MINUTE, MCP_PATH],
+  ];
+  for (const [name, perMinute, path] of limits) {
+    const set = rateLimit(wranglerToml, name);
+    if (set?.limit !== String(perMinute) || set.period !== "60") {
+      problems.push(`the text says ${perMinute} requests a minute on ${path}, and wrangler.toml's ${name} does not`);
+    }
   }
   return problems;
 }

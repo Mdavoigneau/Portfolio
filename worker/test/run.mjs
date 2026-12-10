@@ -648,7 +648,7 @@ async function apiCatalogTests(w) {
     assert.equal(head.headers.link, link);
     assert.equal(head.text, "");
   });
-  await check("AC", "every API has an anchor, an OpenAPI description and docs; the agent has its status too", async () => {
+  await check("AC", "every API has an anchor, a description and docs; the agent has its status too", async () => {
     const { linkset } = catalog;
     assert.ok(Array.isArray(linkset) && linkset.length > 0, "no linkset array");
     for (const entry of linkset) {
@@ -659,19 +659,24 @@ async function apiCatalogTests(w) {
       }
     }
     const at = (path) => linkset.find((e) => e.anchor === `${SITE_URL}${path}`);
-    assert.deepEqual(linkset.map((e) => e.anchor).sort(), [`${SITE_URL}/api/ask`, `${SITE_URL}/ledger.json`]);
+    assert.deepEqual(linkset.map((e) => e.anchor).sort(), [`${SITE_URL}/api/ask`, `${SITE_URL}/ledger.json`, `${SITE_URL}${MCP}`]);
     for (const path of ["/ledger.json", "/api/ask"]) {
       assert.deepEqual(at(path)["service-desc"], [{ href: `${SITE_URL}/openapi.json`, type: "application/json" }]);
       assert.deepEqual(at(path)["service-doc"], [{ href: `${SITE_URL}/api.md`, type: "text/markdown" }]);
     }
+    assert.deepEqual(at(MCP)["service-desc"], [{ href: `${SITE_URL}${CARD}`, type: CARD_TYPE }]);
+    assert.deepEqual(at(MCP)["service-doc"], [{ href: `${SITE_URL}/api.md`, type: "text/markdown" }]);
     assert.deepEqual(at("/api/ask").status, [{ href: `${SITE_URL}/api/health`, type: "application/json" }]);
     assert.equal(at("/ledger.json").status, undefined);
+    assert.equal(at(MCP).status, undefined);
   });
   await check("AC", "each link leads somewhere: a file the build writes, or the Worker's own endpoint", async () => {
     const hrefs = catalog.linkset.flatMap((e) => [e.anchor, ...["service-desc", "service-doc", "status"].flatMap((rel) => (e[rel] ?? []).map((t) => t.href))]);
     for (const path of new Set(hrefs.map((h) => new URL(h).pathname))) {
       if (path.startsWith("/api/")) continue;
-      assert.ok(existsSync(join(root, "src/pages", `${path}.ts`)), `nothing in src/pages builds ${path}`);
+      if (path === MCP) assert.equal((await legacyRpc(w.base, "initialize", initParams("2025-11-25"))).status, 200);
+      else if (path === CARD) assert.equal((await request("GET", `${w.base}${CARD}`, { headers: { "CF-Connecting-IP": freshIp() } })).status, 200);
+      else assert.ok(existsSync(join(root, "src/pages", `${path}.ts`)), `nothing in src/pages builds ${path}`);
     }
     const status = await request("GET", `${w.base}/api/health`, { headers: { "CF-Connecting-IP": freshIp() } });
     assert.equal(status.status, 200);
