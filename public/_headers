@@ -17,11 +17,16 @@
 /images/*
   Cache-Control: public, max-age=604800
 
-# The machine-readable files: fresh within the hour, and open to any reader
+# The machine-readable files: fresh within the hour, and open to any reader.
+# The text ones name their charset. Production sends none by itself, and a client that then
+# assumes Latin-1 reads "Résumé" as "RÃ©sumÃ©". (The 404 page for a missing .md path is
+# labelled Markdown too: a fair price for one rule that covers every twin.)
 /*.md
+  Content-Type: text/markdown; charset=utf-8
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *
 /llms.txt
+  Content-Type: text/plain; charset=utf-8
   Cache-Control: public, max-age=3600
   Access-Control-Allow-Origin: *
 /ledger.json
