@@ -197,7 +197,7 @@ export function llmsTxt(): string {
     "",
     `- [The register, grouped by kind of work](${url("/work.md")})`,
     `- [The site's API](${url(API_DOCS_PATH)}): the ledger as JSON, and the agent behind the ask boxes, in plain words; the same in OpenAPI 3.1 at ${url(OPENAPI_PATH)}`,
-    `- [MCP server card](${url(SERVER_CARD_PATH)}): the ledger as read-only MCP tools at ${url(MCP_PATH)}; add that URL to Claude, ChatGPT or another MCP client as a connector, no sign-in needed`,
+    `- [MCP server card](${url(SERVER_CARD_PATH)}): the ledger as read-only MCP tools at ${url(MCP_PATH)}; add that URL to Claude or another MCP client as a connector, no sign-in needed (in ChatGPT, a Business or Enterprise workspace admin adds it)`,
     `- [auth.md](${url(AUTH_MD_PATH)}): nothing here needs registration or credentials; what is open to agents, and what is not`,
     `- [Source of this site](${SITE.github})`,
     "",

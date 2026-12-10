@@ -286,7 +286,7 @@ export function openApi() {
 
 /* ── the same in plain words ─────────────────────────────────────────────── */
 
-const MCP_WHAT = `The ledger as read-only tools for Claude, ChatGPT or any other MCP client. Add ${url(MCP_PATH)} to one as a custom connector (a remote MCP server, no authentication) and ask it about the work. The server never calls a model: the assistant you connect it to does the reasoning, and the server only reads the ledger.`;
+const MCP_WHAT = `The ledger as read-only tools for Claude or any other MCP client. Add ${url(MCP_PATH)} to one as a custom connector (a remote MCP server, no authentication) and ask it about the work. In ChatGPT, a Business or Enterprise workspace admin adds it: OpenAI offers custom MCP servers only on those plans. The server never calls a model: the assistant you connect it to does the reasoning, and the server only reads the ledger.`;
 const MCP_LIMITS = `No sign-in, no key, open to any origin, and ${MCP_REQUESTS_PER_MINUTE} requests a minute per client.`;
 /** "a, b and c" */
 const and = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`);

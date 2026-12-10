@@ -74,10 +74,11 @@ The contract between pages and Worker is one file: `src/lib/agent-contract.ts`.
 
 ### The MCP server
 
-`/mcp` is a public MCP server: anyone can add `https://davoigneau.com/mcp` to Claude, ChatGPT
-or another MCP client as a custom connector and ask about the work. It is read-only, needs no
-sign-in and never calls a model (the visitor's own assistant does the reasoning), so it costs
-nothing to run.
+`/mcp` is a public MCP server: anyone can add `https://davoigneau.com/mcp` to Claude or another
+MCP client as a custom connector and ask about the work. In ChatGPT, a Business or Enterprise
+workspace admin adds it: OpenAI offers custom MCP servers only on those plans. It is read-only,
+needs no sign-in and never calls a model (the visitor's own assistant does the reasoning), so
+it costs nothing to run.
 
 - **Five tools over the ledger.** `get_profile`, `list_systems` (by kind of work or status),
   `get_system`, `search_work` (the keyword matcher the agent falls back on) and `get_resume`

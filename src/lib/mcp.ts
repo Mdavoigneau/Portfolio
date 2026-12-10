@@ -7,8 +7,9 @@ import { SITE } from "./site";
  * /auth.md, /llms.txt and the API catalog describe it from here too, so they cannot disagree.
  *
  * It is a public, read-only server with no sign-in: anyone can add https://davoigneau.com/mcp
- * to Claude or ChatGPT as a connector and ask about the work. It never calls a model (the
- * visitor's own model does the reasoning), so it costs nothing to run.
+ * to Claude or another MCP client as a connector and ask about the work. In ChatGPT, a Business
+ * or Enterprise workspace admin adds it: OpenAI offers custom MCP servers only on those plans.
+ * It never calls a model (the visitor's own model does the reasoning), so it costs nothing to run.
  */
 
 export const MCP_PATH = "/mcp";
