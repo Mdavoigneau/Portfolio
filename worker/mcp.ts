@@ -2,7 +2,7 @@ import { env as bindings } from "cloudflare:workers";
 import { McpServer, createMcpHandler, isJsonContentType, type CallToolResult } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { ABOUT, ABOUT_LEAD, CAPABILITIES, DEGREES, EDUCATION_NOTE, FACTS, HEADLINE, LEAD, WORK_NOTE } from "../src/lib/about";
-import { NUMBERS_NOTE, entryPath, entryRecord } from "../src/lib/ledger-text";
+import { NUMBERS_NOTE, entryMarkdown, entryMarkdownPath, entryPath, entryRecord, siteMarkdown } from "../src/lib/ledger-text";
 import {
   LANE_FILTER,
   MCP_CAPABILITIES,
@@ -13,7 +13,7 @@ import {
   STATUS_FILTER,
   type McpToolName,
 } from "../src/lib/mcp";
-import { searchLedger } from "../src/lib/offline-agent";
+import { searchLedger, termHits } from "../src/lib/offline-agent";
 import { LANES, LEDGER, PROVENANCE_LABEL, STATUS_LABEL, getProject, type Lane, type Metric, type Status } from "../src/lib/projects";
 import { METRICS, SITE } from "../src/lib/site";
 import { clientKey, type AppEnv } from "./env";
@@ -22,7 +22,7 @@ import { isRecord, log, parseJson, readCapped, underLimit } from "./http";
 /**
  * POST /mcp: the site's MCP server (src/lib/mcp.ts says what it is). Public, read-only and
  * stateless: no sign-in, no sessions, no model calls. Every tool reads the ledger that is built
- * into this Worker, except get_resume, which reads /resume.md from the site's own files.
+ * into this Worker, and the résumé, which is /resume.md from the site's own files.
  *
  * Built on the official MCP TypeScript SDK (@modelcontextprotocol/server). Its handler speaks
  * the 2026-07-28 revision, where every request stands alone, and answers 2025-era clients (the
@@ -123,15 +123,94 @@ function structured(data: Record<string, unknown>): CallToolResult {
 
 const failed = (text: string): CallToolResult => ({ content: [{ type: "text", text }], isError: true });
 
-/** /resume.md, read from the site's own files rather than over the network. */
-async function resume(): Promise<CallToolResult> {
+/** /resume.md, read from the site's own files rather than over the network; null if it cannot be read. */
+async function resumeText(): Promise<string | null> {
   try {
     const res = await bindings.ASSETS.fetch(url("/resume.md"));
-    if (res.ok) return { content: [{ type: "text", text: await res.text() }] };
+    if (res.ok) return await res.text();
   } catch {
-    // answered below
+    // null below
   }
-  return failed(`The résumé could not be read just now. It is at ${url("/resume.md")}.`);
+  return null;
+}
+
+const NO_RESUME = `The résumé could not be read just now. It is at ${url("/resume.md")}.`;
+
+async function resume(): Promise<CallToolResult> {
+  const text = await resumeText();
+  return text === null ? failed(NO_RESUME) : { content: [{ type: "text", text }] };
+}
+
+/* ── search and fetch, in the shape ChatGPT expects ──────────────────────── */
+
+/*
+ * OpenAI documents two read-only tools for ChatGPT's deep research and company knowledge:
+ * search (a query in; { results: [{ id, title, url }] } out) and fetch (an id in; { id, title,
+ * text, url, metadata } out), each returned as structuredContent and as the same JSON in a text
+ * item, with an output schema. The url is what ChatGPT cites, so it is the public page.
+ *
+ * The documents: every system in the ledger (fetch gives its Markdown twin, /work/<id>.md),
+ * his profile (the home page's twin, /index.md) and his résumé (/resume.md).
+ */
+
+/** The two documents that are not systems. No ledger id may take these ids; a test checks. */
+const PAGES = {
+  profile: { title: `${SITE.name}, ${SITE.role}`, url: url("/") },
+  resume: { title: `${SITE.name}'s résumé`, url: url("/resume") },
+} as const;
+
+/** What finds his profile: the home page without its list of systems, and the words a reader asks it with. */
+const PROFILE_WORDS = [
+  "profile about bio background contact email linkedin github education degrees languages",
+  SITE.name,
+  SITE.role,
+  SITE.location,
+  HEADLINE,
+  LEAD,
+  ABOUT_LEAD,
+  ...ABOUT,
+  ...DEGREES.map((d) => `${d.qualification} ${d.detail}`),
+  EDUCATION_NOTE,
+  ...FACTS.map((f) => `${f.label} ${f.value}`),
+  ...CAPABILITIES.map((c) => `${c.title} ${c.body}`),
+  WORK_NOTE,
+].join(" ");
+/** And what finds the résumé, besides its own text. */
+const RESUME_WORDS = "resume cv curriculum vitae career employment history education skills";
+
+/** search: up to 10 systems by the ledger's keyword match, then the profile and the résumé if they match too. */
+async function searchDocuments(query: string) {
+  const q = query.trim().slice(0, 200);
+  if (q === "") return { results: [] };
+  const results: { id: string; title: string; url: string }[] = searchLedger(q, 10).map(({ project: p }) => ({
+    id: p.id,
+    title: p.title,
+    url: url(entryPath(p.id)),
+  }));
+  if (termHits(q, PROFILE_WORDS) > 0) results.push({ id: "profile", ...PAGES.profile });
+  const cv = await resumeText();
+  if (cv !== null && termHits(q, `${RESUME_WORDS} ${cv}`) > 0) results.push({ id: "resume", ...PAGES.resume });
+  return { results };
+}
+
+/** fetch: one document whole, by an id from search. */
+async function fetchDocument(id: string): Promise<CallToolResult> {
+  const p = getProject(id);
+  if (p) {
+    const metadata = { kind: "system", lane: p.lane, status: plain(STATUS_LABEL[p.status]), shipped: p.date, markdown: url(entryMarkdownPath(p.id)) };
+    return structured({ id: p.id, title: p.title, text: entryMarkdown(p), url: url(entryPath(p.id)), metadata });
+  }
+  if (id === "profile") {
+    const { title, url: page } = PAGES.profile;
+    return structured({ id, title, text: siteMarkdown(), url: page, metadata: { kind: "profile", markdown: url("/index.md") } });
+  }
+  if (id === "resume") {
+    const text = await resumeText();
+    if (text === null) return failed(NO_RESUME);
+    const { title, url: page } = PAGES.resume;
+    return structured({ id, title, text, url: page, metadata: { kind: "resume", markdown: url("/resume.md"), pdf: url("/Matteo-Davoigneau-Resume.pdf") } });
+  }
+  return failed(`Nothing has the id "${id.slice(0, 80)}". search gives the ids: a system's id, "profile" or "resume".`);
 }
 
 /* ── the server ──────────────────────────────────────────────────────────── */
@@ -152,6 +231,24 @@ const SEARCH_INPUT = z.object({
   limit: z.number().int().min(1).max(10).optional().describe("How many systems to return, from 1 to 10. 5 if left out."),
 });
 
+/** search and fetch take exactly the inputs OpenAI documents, and declare what they return. */
+const QUERY_INPUT = z.object({
+  query: z.string().describe('Words to look for, for example "document OCR", "unit pricing" or "education".'),
+});
+const RESULTS_OUTPUT = z.object({
+  results: z.array(z.object({ id: z.string(), title: z.string(), url: z.string() })),
+});
+const ID_INPUT = z.object({
+  id: z.string().min(1).describe('An id from search: a system\'s id, "profile" or "resume".'),
+});
+const DOCUMENT_OUTPUT = z.object({
+  id: z.string(),
+  title: z.string(),
+  text: z.string(),
+  url: z.string(),
+  metadata: z.record(z.string(), z.string()).optional(),
+});
+
 type Doc = { title: string; description: string; annotations: typeof READ_ONLY };
 
 /** Each tool's schema and what it does; its title and description are in src/lib/mcp.ts. */
@@ -168,6 +265,9 @@ const REGISTER: Record<McpToolName, (server: McpServer, doc: Doc) => void> = {
   search_work: (server, doc) =>
     server.registerTool("search_work", { ...doc, inputSchema: SEARCH_INPUT }, ({ query, limit }) => structured(searchWork(query.trim(), limit ?? 5))),
   get_resume: (server, doc) => server.registerTool("get_resume", doc, resume),
+  search: (server, doc) =>
+    server.registerTool("search", { ...doc, inputSchema: QUERY_INPUT, outputSchema: RESULTS_OUTPUT }, async ({ query }) => structured(await searchDocuments(query))),
+  fetch: (server, doc) => server.registerTool("fetch", { ...doc, inputSchema: ID_INPUT, outputSchema: DOCUMENT_OUTPUT }, ({ id }) => fetchDocument(id)),
 };
 
 /** A new server for every request: the SDK serves one exchange per instance. */

@@ -84,6 +84,11 @@ nothing to run.
   (`/resume.md`). Each figure comes with where it came from. The tools' names and
   descriptions, and the instructions the visitor's model reads, are in `src/lib/mcp.ts`; the
   tools themselves are in `worker/mcp.ts`.
+- **Two more for ChatGPT, `search` and `fetch`.** The tools OpenAI documents for ChatGPT's
+  deep research and company knowledge, in its shape: `search` takes a query and returns ids,
+  titles and page URLs (systems first, then the profile and the résumé when they match), and
+  `fetch` takes an id and returns that document's Markdown, the same text as its `.md` twin.
+  Both send their result as structured content and as JSON text, and declare an output schema.
 - **The official MCP TypeScript SDK** (`@modelcontextprotocol/server`), not Cloudflare's
   Agents SDK: its `createMcpHandler` wraps the same SDK handler, so it would only add weight.
   The server speaks protocol 2026-07-28, where every request stands alone, and serves

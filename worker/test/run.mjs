@@ -55,7 +55,7 @@ const WELL_KNOWN_CARD = "/.well-known/mcp/server-card.json";
 const CARD_TYPE = "application/mcp-server-card+json";
 const MODERN = "2026-07-28";
 const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const TOOLS = ["get_profile", "list_systems", "get_system", "search_work", "get_resume"];
+const TOOLS = ["get_profile", "list_systems", "get_system", "search_work", "get_resume", "search", "fetch"];
 const SERVER_NAME = "com.davoigneau/portfolio";
 
 /* ── plumbing ──────────────────────────────────────────────────────────────── */
@@ -338,7 +338,7 @@ const ITEMS = {
   MD: "Markdown for agents: Accept: text/markdown gets a page's twin at its own URL; HTML stays the default",
   AC: "API catalog: /.well-known/api-catalog is an RFC 9727 Linkset; each API links to its description and docs",
   LH: "Link headers: the home page names the machine-readable files, in HTML and in Markdown",
-  MCP: "MCP server: /mcp answers 2025 clients (initialize) and 2026-07-28 ones; five read-only tools over the ledger; CORS, limits, no model",
+  MCP: "MCP server: /mcp answers 2025 clients (initialize) and 2026-07-28 ones; seven read-only tools, search and fetch in OpenAI's shape; CORS, limits, no model",
   SC: "server card: at /mcp/server-card and /.well-known/mcp/server-card.json, valid for the final spec and its first draft, and true to the server",
   RL: "rate limit: more than 8 a minute from one client is 429",
   X: "extras: origin allow-list, preset shortcut, concurrency, nothing logged",
@@ -762,7 +762,7 @@ async function mcpTests(w) {
     assert.equal(ack.status, 202);
     assert.equal(ack.text, "");
   });
-  await check("MCP", "a 2025 client lists the five tools, all read-only, and calls one", async () => {
+  await check("MCP", "a 2025 client lists the seven tools, all read-only, and calls one", async () => {
     const r = await legacyRpc(w.base, "tools/list", {}, { version: "2025-11-25" });
     assert.equal(r.status, 200, r.text);
     const { tools } = r.rpc.result;
@@ -771,8 +771,16 @@ async function mcpTests(w) {
       assert.deepEqual(t.annotations, READ_ONLY, t.name);
       assert.ok(t.title && t.description, t.name);
       assert.equal(t.inputSchema.type, "object", t.name);
+      assert.equal(t.outputSchema === undefined, !["search", "fetch"].includes(t.name), t.name);
       assert.ok(!JSON.stringify(t).includes(EM_DASH), t.name);
     }
+    // search and fetch take exactly the inputs OpenAI documents, and declare what they return.
+    const tool = (name) => tools.find((t) => t.name === name);
+    assert.deepEqual([Object.keys(tool("search").inputSchema.properties), tool("search").inputSchema.required], [["query"], ["query"]]);
+    assert.deepEqual([Object.keys(tool("fetch").inputSchema.properties), tool("fetch").inputSchema.required], [["id"], ["id"]]);
+    assert.deepEqual(tool("search").outputSchema.required, ["results"]);
+    assert.deepEqual(tool("search").outputSchema.properties.results.items.required, ["id", "title", "url"]);
+    assert.deepEqual(tool("fetch").outputSchema.required, ["id", "title", "text", "url"]);
     const called = await legacyRpc(w.base, "tools/call", { name: "get_profile", arguments: {} }, { version: "2025-11-25" });
     assert.equal(called.status, 200, called.text);
     assert.equal(called.rpc.result.structuredContent.name, "Matteo Davoigneau");
@@ -860,6 +868,56 @@ async function mcpTests(w) {
     assert.notEqual(r.rpc.result.isError, true);
     assert.equal(r.rpc.result.content[0].text, readFileSync(join(here, "site/resume.md"), "utf8"));
   });
+  await check("MCP", "search: OpenAI's shape; the ledger's keyword match first, then the profile and the résumé when they match", async () => {
+    const page = (r) => !r.url.startsWith(`${SITE_URL}/work/`);
+    const ocr = dataOf(await callTool(w.base, "search", { query: "OCR" }));
+    assert.deepEqual(Object.keys(ocr), ["results"]);
+    assert.ok(ocr.results.length > 0);
+    for (const r of ocr.results) {
+      assert.deepEqual(Object.keys(r), ["id", "title", "url"], JSON.stringify(r));
+      assert.ok(r.title && r.url.startsWith(`${SITE_URL}/`), r.id);
+    }
+    assert.equal(new Set(ocr.results.map((r) => r.id)).size, ocr.results.length);
+    const work = dataOf(await callTool(w.base, "search_work", { query: "OCR", limit: 10 }));
+    const systems = ocr.results.filter((r) => !page(r));
+    assert.deepEqual(systems.map((r) => [r.id, r.title, r.url]), work.results.map((r) => [r.id, r.title, r.url]));
+    assert.ok(ocr.results.slice(systems.length).every(page), "the profile and the résumé come after the systems");
+    const school = dataOf(await callTool(w.base, "search", { query: "Bordeaux education" })).results;
+    assert.ok(school.some((r) => r.id === "profile" && r.url === `${SITE_URL}/`), JSON.stringify(school));
+    const cv = dataOf(await callTool(w.base, "search", { query: "CV" })).results;
+    assert.ok(cv.some((r) => r.id === "resume" && r.url === `${SITE_URL}/resume`), JSON.stringify(cv));
+    for (const query of ["", "   ", "xylophone"]) assert.deepEqual(dataOf(await callTool(w.base, "search", { query })), { results: [] }, query);
+    assert.equal((await callTool(w.base, "search", {})).rpc.result.isError, true);
+  });
+  await check("MCP", "fetch: every id search gives reads whole, with the same title and page; an unknown id is a tool error", async () => {
+    const found = dataOf(await callTool(w.base, "search", { query: "AI automation finance data" })).results;
+    assert.ok(found.length > 2 && found.some((r) => r.id === "profile"), JSON.stringify(found));
+    for (const hit of found) {
+      const doc = dataOf(await callTool(w.base, "fetch", { id: hit.id }));
+      assert.deepEqual(Object.keys(doc), ["id", "title", "text", "url", "metadata"], hit.id);
+      assert.deepEqual([doc.id, doc.title, doc.url], [hit.id, hit.title, hit.url]);
+      assert.ok(doc.text.length > 0 && Object.values(doc.metadata).every((v) => typeof v === "string"), hit.id);
+    }
+    // A system: its Markdown twin, which holds the whole entry.
+    const system = dataOf(await callTool(w.base, "get_system", { id: found[0].id }));
+    const doc = dataOf(await callTool(w.base, "fetch", { id: system.id }));
+    assert.ok(doc.text.startsWith(`# ${system.title}\n`));
+    for (const part of [system.summary, system.detail, system.note, `- Page: ${system.url}`, ...system.metrics.map((m) => m.label)]) assert.ok(doc.text.includes(part), part);
+    assert.deepEqual(doc.metadata, { kind: "system", lane: system.lane, status: system.statusLabel, shipped: system.shipped, markdown: system.markdown });
+    const me = dataOf(await callTool(w.base, "fetch", { id: "profile" }));
+    assert.equal(me.url, `${SITE_URL}/`);
+    assert.ok(me.text.startsWith("# Matteo Davoigneau\n") && me.text.includes("## Education"));
+    const cv = dataOf(await callTool(w.base, "fetch", { id: "resume" }));
+    assert.deepEqual([cv.url, cv.text], [`${SITE_URL}/resume`, readFileSync(join(here, "site/resume.md"), "utf8")]);
+    // The ids that are not systems must never be a system's id.
+    const ids = (await modernRpc(w.base, "tools/list")).rpc.result.tools.find((t) => t.name === "get_system").inputSchema.properties.id.enum;
+    assert.ok(!ids.includes("profile") && !ids.includes("resume"));
+    for (const args of [{ id: "no-such-document" }, { id: "" }, {}]) {
+      const r = await callTool(w.base, "fetch", args);
+      assert.equal(r.status, 200, r.text);
+      assert.equal(r.rpc.result.isError, true, JSON.stringify(args));
+    }
+  });
   await check("MCP", "2026-07-28 rules: headers that disagree with the body, an unknown revision, method or tool", async () => {
     const mismatch = await callTool(w.base, "get_profile", {}, { name: "get_system" });
     assert.deepEqual([mismatch.status, mismatch.rpc.error.code], [400, -32020]);
@@ -916,9 +974,13 @@ async function mcpTests(w) {
   });
   await check("MCP", "no model is called, and the log has the method and the tool, never the arguments", async () => {
     await callTool(w.base, "search_work", { query: "PELICAN-MARKER" });
+    await callTool(w.base, "search", { query: "PELICAN-MARKER" });
+    await callTool(w.base, "fetch", { id: "PELICAN-MARKER" });
     assert.equal(mock.openai.length, modelCalls);
     const out = w.output();
-    assert.match(out, /\{"event":"mcp","method":"tools\/call","tool":"search_work","version":"2026-07-28","status":200,"ms":\d+\}/);
+    for (const tool of ["search_work", "search", "fetch"]) {
+      assert.match(out, new RegExp(`\\{"event":"mcp","method":"tools/call","tool":"${tool}","version":"2026-07-28","status":200,"ms":\\d+\\}`), tool);
+    }
     assert.match(out, /\{"event":"mcp","method":"initialize","tool":null,"version":"2025-11-25","status":200,"ms":\d+\}/);
     for (const secret of ["PELICAN-MARKER", "ledger-tests", "203.0.113.", "198.18."]) assert.ok(!out.includes(secret), `the log contains "${secret}"`);
   });

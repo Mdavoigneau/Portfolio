@@ -107,6 +107,12 @@ export function searchLedger(query: string, max: number): LedgerMatch[] {
     .map(({ p }) => ({ project: p, quotes: quotesFor(p, ts, 2, entryText(p), Number.POSITIVE_INFINITY) }));
 }
 
+/** How many of a query's words (and the words each also counts as) a text contains. The MCP server's search uses it for pages outside the ledger. */
+export function termHits(query: string, text: string): number {
+  const ws = words(text);
+  return terms(query).filter((t) => has(ws, t)).length;
+}
+
 export function offlineBrief(text: string): BriefAnswer {
   const preset = presetFor(text);
   if (preset) return preset.brief;

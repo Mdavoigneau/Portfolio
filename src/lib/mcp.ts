@@ -32,7 +32,7 @@ const url = (path: string) => `${SITE.url}${path}`;
 export const MCP_SERVER = {
   name: "com.davoigneau/portfolio",
   title: `${SITE.name}'s work`,
-  version: "1.0.0",
+  version: "1.1.0",
   description: `Read-only tools over the systems ${SITE.name} has built, his profile and his résumé.`,
   websiteUrl: SITE.url,
   icons: [
@@ -51,6 +51,7 @@ export const MCP_CAPABILITIES = { tools: { listChanged: false } };
 export const MCP_INSTRUCTIONS = [
   `Read-only tools over the portfolio of ${SITE.name}, ${SITE.role} in ${SITE.location}. The ledger holds ${LEDGER.length} systems he built, each with what it does, its status, its stack and its figures.`,
   "Start with get_profile for who he is and his headline numbers. Use list_systems to browse (by kind of work or by status) or search_work to find systems by keyword, then get_system for one in full. get_resume returns his résumé in Markdown.",
+  'search and fetch read the same things in the shape ChatGPT\'s deep research and company knowledge expect: search gives ids, titles and page URLs, and fetch gives one document\'s whole text by id (a system\'s id, "profile" or "resume").',
   "Every figure says where it came from: reported by the team using the tool, his own estimate, measured, or qualitative. Say which when you quote one. Quote the ledger rather than filling gaps, and give the system's page (its url) so the reader can check.",
 ].join("\n\n");
 
@@ -92,6 +93,20 @@ export const MCP_TOOLS = [
     name: "get_resume",
     title: "Read the résumé",
     description: `${SITE.name}'s résumé in Markdown: experience, education, projects and skills. The same text as ${url("/resume.md")}.`,
+  },
+  // search and fetch: the two tools OpenAI documents for ChatGPT's deep research and company
+  // knowledge, in its shape (worker/mcp.ts says what that is).
+  {
+    name: "search",
+    title: "Search the site",
+    description:
+      "Finds documents by keyword: the systems in the ledger first, then his profile and his résumé when they match. Returns each one's id, title and page URL; pass an id to fetch for the whole text. It matches words, not meaning. The search tool ChatGPT's deep research and company knowledge look for.",
+  },
+  {
+    name: "fetch",
+    title: "Read a document",
+    description:
+      'The whole text of one document, by an id from search: a system\'s id, "profile" or "resume". Returns its title, its page URL and its Markdown (for a system: what it does, why it was hard, every figure with where it came from, and what it was built with). The fetch tool ChatGPT\'s deep research and company knowledge look for.',
   },
 ] as const;
 
