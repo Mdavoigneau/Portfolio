@@ -27,6 +27,28 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, "\\u003c") : null;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#28463a" />
+    <!-- Liquid Glass or the plain page, decided before the page is drawn: a metered or slow
+         connection, or a device short of memory, gets the plain parts and never fetches the glass
+         (src/components/glass.tsx, which checks the graphics too). ?glass=off and ?glass=on override. -->
+    <script is:inline define:vars={{ devServer: import.meta.env.DEV }}>
+      (function () {
+        var asked = /[?&]glass=(on|off)(?:&|$)/.exec(location.search);
+        var net = navigator.connection || {};
+        var nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+        // Time to the first byte of this page, for browsers that do not say how fast the line is.
+        // Not on the dev server, whose first render is slow by itself.
+        var wait = !devServer && nav && nav.requestStart > 0 ? nav.responseStart - nav.requestStart : 0;
+        // Chrome's "3g" is not used: it goes by round trips, and from Australia those to sites
+        // overseas are long on fast lines too. Its speed estimate (downlink, Mbps) is what costs here.
+        var why = asked
+          ? asked[1] === "off" ? "asked" : ""
+          : net.saveData ? "save-data"
+          : /^(slow-2g|2g)$/.test(net.effectiveType) || net.downlink < 0.5 || wait > 800 ? "slow"
+          : navigator.deviceMemory < 4 ? "memory"
+          : "";
+        if (why) document.documentElement.setAttribute("data-plain", why);
+      })();
+    </script>
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content={SITE.name} />

@@ -1,5 +1,6 @@
 import { Fragment, type CSSProperties } from "react";
 import type { BriefView, EvidenceView } from "@/lib/brief-view";
+import { NumbersBand, type Figure } from "./NumbersBand";
 import { askBrief, resetBrief, useBrief } from "./store";
 
 /**
@@ -8,16 +9,11 @@ import { askBrief, resetBrief, useBrief } from "./store";
  * the ledger's own sentences: `segments` come from src/lib/brief.ts, never from a model.
  */
 
-interface Number {
-  value: string;
-  label: string;
-}
-
 interface Props {
   /** the general brief, built at build time */
   initial: BriefView;
   lead: string;
-  numbers: Number[];
+  numbers: Figure[];
 }
 
 function Mark({ provenance }: { provenance: EvidenceView["provenance"] }) {
@@ -101,7 +97,7 @@ export default function BriefSheet({ initial, lead, numbers }: Props) {
             </span>
           ) : null}
           {general ? (
-            <a href="/index.md" className="font-medium text-ink-2 underline decoration-line-strong underline-offset-4 lg:ml-auto">
+            <a href="/index.md" className="font-medium text-ink-2 underline decoration-line-strong underline-offset-4 max-lg:hidden lg:ml-auto">
               This page as Markdown
             </a>
           ) : (
@@ -116,14 +112,7 @@ export default function BriefSheet({ initial, lead, numbers }: Props) {
         {general ? (
           <>
             <p className="prose-brief mt-5 max-w-[40rem] text-ink-2">{lead}</p>
-            <dl className="mt-8 grid max-w-[53rem] grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
-              {numbers.map((n) => (
-                <div key={n.label} className="flex flex-col-reverse justify-end border-t-[1.5px] border-ink pt-3">
-                  <dt className="mt-2 text-sm leading-snug text-ink-2">{n.label}</dt>
-                  <dd className="tnum font-serif text-[1.9rem] leading-none">{n.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <NumbersBand numbers={numbers} />
           </>
         ) : null}
 

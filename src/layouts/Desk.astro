@@ -13,9 +13,11 @@ interface Props {
   jsonLd?: unknown;
   /** where the rail's first link under the name goes back to, on inner pages */
   back?: { href: string; label: string };
+  /** on a phone, print the halftone at the foot of the rail too (the home page, behind its starters) */
+  phoneDots?: boolean;
 }
 
-const { back, ...head } = Astro.props;
+const { back, phoneDots = false, ...head } = Astro.props;
 const links = [
   { href: "/work/", label: `All ${LEDGER.length} systems` },
   { href: SITE.resume, label: "Résumé" },
@@ -26,6 +28,7 @@ const links = [
 <Base {...head}>
   <div class="desk">
     <aside class="rail" aria-label="Ask, and find your way around">
+      {phoneDots && <Halftone variant="rail" />}
       <a href="/" class="block w-fit rounded-md no-underline">
         <span class="block text-base font-semibold leading-snug text-ink">{SITE.name}</span>
         <span class="block text-sm text-ink-2">AI and software engineer, Sydney</span>

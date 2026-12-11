@@ -48,6 +48,13 @@ working miniature on synthetic data.
   primitives, **d3-scale / d3-shape** for the miniatures' chart geometry (raw SVG by hand),
   **lucide-react** for icons. TypeScript is strict, with `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes`.
+- **Liquid Glass UI** (MIT, by Bilal Abdullah Gürşen), copied verbatim into
+  `src/components/liquid-glass/` with its license and left out of the strict type check. With
+  React 19 it draws "Write my brief", the starters, the headline figures and the footer's links
+  as WebGL2 glass. A visit on a slow or metered connection, a device short of memory, or
+  graphics that cannot run WebGL2 on real hardware gets plain versions instead and never
+  downloads the kit (`src/components/glass.tsx`). Add `?glass=off` or `?glass=on` to a page to
+  see either.
 
 ### The agent, and what keeps it honest
 

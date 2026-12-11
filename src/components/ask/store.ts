@@ -89,29 +89,55 @@ function refusal(error: string, message: string): string {
 
 type Token = () => Promise<string | undefined>;
 
-/** Home page: write a brief for whoever says they are reading. */
-export async function askBrief(text: string, token?: Token): Promise<void> {
+/** A brief that is written and not yet on the sheet: `landBrief` prints it. */
+export interface WrittenBrief {
+  text: string;
+  view: BriefView;
+  note: string;
+}
+
+/**
+ * Home page: write a brief for whoever says they are reading, without printing it, so the caller
+ * can choose the moment the sheet turns (the button's wave prints it as it crosses the page).
+ * Rejects when nothing was written: an empty or busy ask, or a refusal, whose reason is then the
+ * note under the box.
+ */
+export async function writeBrief(text: string, token?: Token): Promise<WrittenBrief> {
   const t = text.trim();
-  if (t.length === 0 || state.phase === "asking") return;
+  if (t.length === 0 || state.phase === "asking") throw new Error("skipped");
   set({ ...state, phase: "asking", text: t, note: "Reading the ledger" });
 
   const [{ buildBriefView }, { presetFor }] = await Promise.all([import("@/lib/brief-view"), import("@/lib/brief")]);
-  const done = (view: BriefView, note: string) => {
-    set({ phase: "answered", text: t, view, note, rev: state.rev + 1 });
-    if (window.scrollY > 0) window.scrollTo({ top: 0 });
-  };
+  const written = (view: BriefView, note: string): WrittenBrief => ({ text: t, view, note });
 
   const preset = presetFor(t);
-  if (preset) return done(buildBriefView(preset.brief), "A brief I wrote by hand for this starter. No model was called.");
+  if (preset) return written(buildBriefView(preset.brief), "A brief I wrote by hand for this starter. No model was called.");
 
   const tok = await token?.();
   const res = await post({ kind: "brief", text: t, ...(tok ? { token: tok } : {}) });
-  if (res?.ok && res.answer.kind === "brief") return done(buildBriefView(res.answer), noteFor(res.meta));
+  if (res?.ok && res.answer.kind === "brief") return written(buildBriefView(res.answer), noteFor(res.meta));
   if (res && !res.ok && res.error !== "upstream_error") {
-    return set({ ...state, phase: state.view ? "answered" : "idle", note: refusal(res.error, res.message) });
+    set({ ...state, phase: state.view ? "answered" : "idle", note: refusal(res.error, res.message) });
+    throw new Error(res.error);
   }
   const { offlineBrief } = await import("@/lib/offline-agent");
-  done(buildBriefView(offlineBrief(t)), UNREACHABLE);
+  return written(buildBriefView(offlineBrief(t)), UNREACHABLE);
+}
+
+/** Prints a written brief on the sheet, and returns its `rev`. */
+export function landBrief(brief: WrittenBrief): number {
+  set({ phase: "answered", text: brief.text, view: brief.view, note: brief.note, rev: state.rev + 1 });
+  if (window.scrollY > 0) window.scrollTo({ top: 0 });
+  return state.rev;
+}
+
+/** Home page: write a brief for whoever says they are reading, and print it at once. */
+export async function askBrief(text: string, token?: Token): Promise<void> {
+  try {
+    landBrief(await writeBrief(text, token));
+  } catch {
+    // Nothing was written: an empty or busy ask, or a refusal whose reason is now the note.
+  }
 }
 
 export type ProjectResult = { ok: true; answer: ProjectAnswer; note: string } | { ok: false; note: string };

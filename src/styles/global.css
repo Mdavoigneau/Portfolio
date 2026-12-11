@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* The site has one light theme. The Liquid Glass UI files carry dark: styles for pages that
+   follow the system's dark mode; tied to a class this site never sets, they never apply. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ──────────────────────────────────────────────────────────────────────────
    Foundations - one source of truth for colour, type, space, radius, motion.
    Every page and every miniature is built only from these tokens.
@@ -433,4 +437,11 @@
   to {
     background-color: transparent;
   }
+}
+
+/* Liquid Glass or the plain page (src/components/glass.tsx): where a part's plain version looks
+   different, the server renders both and the head script's mark shows one before the first paint. */
+:root[data-plain] [data-glass-only],
+:root:not([data-plain]) [data-plain-only] {
+  display: none !important;
 }

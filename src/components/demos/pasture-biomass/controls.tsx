@@ -251,7 +251,7 @@ export function Tabs<T extends string>({
 /* ── Layout ──────────────────────────────────────────────────────────────── */
 
 /** The rendered width of an element, kept current as it resizes. */
-export function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] {
+export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
   const ref = React.useRef<T>(null);
   const [width, setWidth] = React.useState(0);
   React.useEffect(() => {
