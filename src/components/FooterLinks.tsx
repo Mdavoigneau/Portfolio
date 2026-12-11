@@ -1,4 +1,4 @@
-import { Fragment, useSyncExternalStore } from "react";
+import { Fragment, startTransition, useEffect, useState } from "react";
 import { Glass, glassLazy } from "@/components/glass";
 
 /**
@@ -26,11 +26,19 @@ const FooterGlass = glassLazy(() => import("./FooterGlass"));
 
 // Below 40rem the print is square and the rows are a size smaller (32 px instead of 40).
 const PHONE = "(max-width: 40rem)";
-const watchPhone = (change: () => void) => {
-  const query = matchMedia(PHONE);
-  query.addEventListener("change", change);
-  return () => query.removeEventListener("change", change);
-};
+
+/** False on the server; set as a transition, as useGlass is, so the glass keeps its HTML until it hydrates. */
+function usePhone(): boolean {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const query = matchMedia(PHONE);
+    const update = () => startTransition(() => setPhone(query.matches));
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return phone;
+}
 
 export const Out = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -39,7 +47,7 @@ export const Out = () => (
 );
 
 export default function FooterLinks({ groups }: Props) {
-  const phone = useSyncExternalStore(watchPhone, () => matchMedia(PHONE).matches, () => false);
+  const phone = usePhone();
   return (
     <div className="absolute right-(--sheet-px) bottom-[clamp(1rem,3vw,2rem)] left-(--sheet-px) flex flex-wrap gap-x-5 gap-y-3">
       <Glass plain={<PlainGroups groups={groups} phone={phone} />}>

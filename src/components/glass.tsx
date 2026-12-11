@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
+import { Component, lazy, startTransition, Suspense, useEffect, useState, type ComponentType, type ReactNode } from "react";
 
 /**
  * Liquid Glass, or the plain page. The kit is the heaviest code on the page (about 65 KB gzip),
@@ -60,16 +60,26 @@ function goPlain(why: string) {
   listeners.forEach((l) => l());
 }
 
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => {
-    listeners.delete(l);
-  };
-};
-
-/** "both" while the page hydrates (what the server rendered), then "glass" or "plain". */
+/**
+ * "both" while the page hydrates (what the server rendered), then "glass" or "plain".
+ *
+ * The change is a transition, not an urgent update. A glass part whose code is still on its way
+ * has not hydrated yet; an urgent update to it makes React drop the server's HTML and show the
+ * part's fallback until the code arrives, so "Write my brief" vanished for up to 2s on a cold
+ * visit and the figures fell back to their plain cards. A transition waits for the part to
+ * hydrate, and the server's glass stays on screen meanwhile.
+ */
 export function useGlass(): Mode {
-  return useSyncExternalStore(subscribe, () => (glassAllowed() ? "glass" : "plain"), () => "both");
+  const [mode, setMode] = useState<Mode>("both");
+  useEffect(() => {
+    const update = () => startTransition(() => setMode(glassAllowed() ? "glass" : "plain"));
+    update();
+    listeners.add(update);
+    return () => {
+      listeners.delete(update);
+    };
+  }, []);
+  return mode;
 }
 
 /**
@@ -78,9 +88,18 @@ export function useGlass(): Mode {
  */
 // (`any` as React's own `lazy` has it: a component of any props.)
 export function glassLazy<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  let ready: { default: T } | undefined;
+  const get = () => load().then((m) => (ready = m));
   // Started when the island's code runs, not when React first renders the part: no extra round trip.
-  if (typeof document !== "undefined" && glassAllowed()) void load().catch(() => {});
-  return lazy(() => (glassAllowed() ? load() : new Promise<never>(() => {})));
+  if (typeof document !== "undefined" && glassAllowed()) void get().catch(() => {});
+  return lazy(() => {
+    if (!glassAllowed()) return new Promise<never>(() => {});
+    // Already here: React takes a thenable that answers at once, and hydrates the part on the
+    // spot. A promise, even a settled one, would make it wait first.
+    const m = ready;
+    if (m) return { then: (done: (value: { default: T }) => void) => done(m) } as unknown as Promise<{ default: T }>;
+    return get();
+  });
 }
 
 /** Shows `plain` if the glass fails to load or to run, and turns the rest of the page plain. */
